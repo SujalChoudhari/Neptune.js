@@ -21,9 +21,9 @@ export function runRuntimeControl(game, type, payload, reportState) {
         } else {
             game.start();
         }
-    } else if (type === "editor:pause" && game.isRunning
+    } else if (type === "editor:pause" && game.isRunning && typeof payload?.paused === "boolean"
         && typeof game.pause === "function" && typeof game.resume === "function") {
-        if (payload?.paused) game.pause();
+        if (payload.paused) game.pause();
         else game.resume();
     } else if (type === "editor:stop" && typeof game.stop === "function") {
         game.stop();

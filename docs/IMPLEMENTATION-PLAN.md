@@ -242,6 +242,15 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 
 ## Claim log
 
+### EDIT-06 · Reject invalid pause requests
+- **Task ID/status:** EDIT-06 / Bounded regression verified; full task remains open.
+- **Owner/date:** Naina / November 30, 2026.
+- **Exact files:** `triton/src/lib/runtimeControlBridge.mjs`, `triton/tests/runtime-playback.test.js`, this claim log.
+- **Prerequisites and contract:** Existing CORE-01/02 playback control; keep the existing boolean `paused` command, with no schema or editor API expansion.
+- **Checklist:** Reproduce unwanted pause/resume, reject invalid commands without state change, and verify existing Play/Pause/Stop tests.
+- **Evidence:** New regression failed before the fix and passed afterward; all eight playback tests pass. Triton build and lint pass.
+- **Remaining:** Full editor reload/project isolation and native Windows acceptance are separate checks.
+
 ### Batch: SIM-03, STORY-02, STORY-03, COMBAT-01, COMBAT-02
 - **Task IDs:** SIM-03, STORY-02, STORY-03, COMBAT-01, COMBAT-02
 - **Status:** Verified

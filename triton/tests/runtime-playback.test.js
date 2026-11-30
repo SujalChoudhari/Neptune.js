@@ -26,6 +26,29 @@ test("Play resumes paused playback without starting a new session", () => {
     })
 })
 
+test("invalid pause commands cannot pause or resume the running Game View", () => {
+    const states = [];
+    const game = {
+        isRunning: true,
+        isPaused: false,
+        pause() { this.isPaused = true; },
+        resume() { this.isPaused = false; }
+    };
+    const pause = payload => runRuntimeControl(game, "editor:pause", payload, state => states.push(state));
+    assert.equal(pause({ paused: "false" }), false);
+    assert.equal(game.isPaused, false);
+    assert.deepEqual(states, []);
+    assert.equal(pause({ paused: true }), true);
+    assert.equal(game.isPaused, true);
+    for (const payload of [null, {}, { paused: 0 }]) {
+        assert.equal(pause(payload), false);
+        assert.equal(game.isPaused, true);
+    }
+    assert.deepEqual(states, [{ isPlaying: true, isPaused: true }]);
+    assert.equal(pause({ paused: false }), true);
+    assert.equal(game.isPaused, false);
+});
+
 test("a delayed pause command cannot leave a stopped game paused on next Play", async () => {
     const previous = { document: globalThis.document, window: globalThis.window, requestAnimationFrame: globalThis.requestAnimationFrame }
     const elements = new Map()
