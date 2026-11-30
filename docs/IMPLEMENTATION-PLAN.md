@@ -242,6 +242,16 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 
 ## Claim log
 
+### CORE-01 · Run cleanup when removing an individual component
+- **Task ID/status:** CORE-01 / Bounded regression verified; full task remains open.
+- **Owner/date:** Naina / December 1, 2026 IST.
+- **Exact files:** `src/core/entity.js`, `tests/core-lifecycle-destruction.test.mjs`, this claim log.
+- **Prerequisites and contract:** Preserve existing Entity/Component API and data. Explicit removal invokes the same optional `onDestroy` hook as entity teardown, before component destruction.
+- **Checklist:** Reproduce skipped cleanup, share the existing cleanup behavior, verify removal does not affect other components or call cleanup twice, run integrated tests.
+- **Evidence:** The new regression failed before the cleanup fix. Afterward, all 27 focused lifecycle, inactive-runtime and scene-transition tests passed. An Emberfall browser smoke confirmed that the hook runs before detachment and exactly once. The full npm test runner (406 legacy, 70 first and 410 final Node tests, plus the save-rejection harness) and docs-contract checks passed.
+- **Remaining:** Full CORE-01 acceptance is outside this increment.
+
+
 ### EDIT-06 · Reject invalid pause requests
 - **Task ID/status:** EDIT-06 / Bounded regression verified; full task remains open.
 - **Owner/date:** Naina / November 30, 2026.

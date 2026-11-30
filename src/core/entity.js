@@ -11,6 +11,15 @@ export function isEntityActive(entity) {
     return true;
 }
 
+function disposeComponent(component) {
+    if (typeof component.onDestroy === "function") {
+        try { component.onDestroy(); } catch (err) { console.error("Error in component onDestroy:", err); }
+    }
+    if (typeof component.destroy === "function") {
+        component.destroy();
+    }
+}
+
 function cloneSerializable(value, seen = new WeakSet()) {
     if (value === null || typeof value !== "object") return value;
     if (seen.has(value)) return undefined;
@@ -152,7 +161,7 @@ export class Entity {
         let index = this._components.findIndex(component => component instanceof type);
         if (index > -1) {
             const [component] = this._components.splice(index, 1);
-            component.destroy();
+            disposeComponent(component);
         }
         else console.warn("Component not found");
     }
@@ -351,12 +360,7 @@ export class Entity {
         this._destroyed = true;
 
         for (const component of this._components.splice(0)) {
-            if (typeof component.onDestroy === "function") {
-                try { component.onDestroy(); } catch (err) { console.error("Error in component onDestroy:", err); }
-            }
-            if (typeof component.destroy === "function") {
-                component.destroy();
-            }
+            disposeComponent(component);
         }
 
         for (const child of [...this._children]) {

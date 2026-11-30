@@ -121,3 +121,29 @@ test('CORE-01: Reparenting active and inactive entities updates active state cor
         child.AddChild(parentB);
     }, /cannot create a parent cycle/);
 });
+
+test('CORE-01: Removing a behaviour runs cleanup once before disposal', () => {
+    const entity = new Entity('Host');
+    class RemovableBehaviour extends Behaviour {}
+    let updates = 0;
+    const behaviour = new RemovableBehaviour('Removable', null, () => { updates++; });
+    const cleanupOwners = [];
+    behaviour.onDestroy = () => { cleanupOwners.push(behaviour.entity); };
+    entity.AddComponent(behaviour);
+    const sibling = new (class SiblingComponent extends Component {})();
+    entity.AddComponent(sibling);
+
+    try {
+        ScriptManager.behaviourUpdate(0.016);
+        assert.equal(updates, 1);
+        entity.RemoveComponent(RemovableBehaviour);
+        assert.deepEqual(cleanupOwners, [entity]);
+        assert.equal(behaviour.entity, null);
+        assert.equal(sibling.entity, entity);
+        ScriptManager.behaviourUpdate(0.016);
+        assert.equal(updates, 1);
+    } finally {
+        entity.destroy();
+    }
+    assert.equal(cleanupOwners.length, 1);
+});
