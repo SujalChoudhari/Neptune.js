@@ -47,3 +47,15 @@ The Tauri command API includes `initialize_project`, `scan_project`, `create_dir
 Filesystem commands resolve paths beneath the selected project root and reject absolute paths, traversal, and symlink escapes. `rename_fs_node` accepts a single sibling name. File duplication creates a unique sibling copy; directory duplication is not supported. `write_project` and `write_scene` parse and normalize versioned JSON and validate resource references before overwriting files. Invalid JSON, unsupported schema versions, and missing/invalid resource references are errors, not silently repaired content. Project and scene payloads use schema version 1; consult Neptune's [runtime save/load guide](../../docs/tutorials/save-load.md) for game-owned save slots, which are a separate format.
 
 The editor persistence bridge has native tests for selected-root containment, project/scene round trips, and rejection before overwriting existing data. See `triton/tests/persistence-bridge.test.js` and the Rust unit tests in `triton/src-tauri/src/lib.rs` when extending this boundary.
+
+## Build a TypeScript ProjectBehaviour
+
+From the Neptune repository after `npm ci`, compile a project entry before pressing Play:
+
+```sh
+npm run build:project-module -- examples/my-project scripts/player.ts scripts/player.js
+```
+
+The first argument is your project folder. Both script paths are relative to it; create the output folder before building. The entry exports `create(context)` just like a JavaScript behaviour. The build strips TypeScript syntax and bundles local relative imports into one browser JavaScript module; it does not run a type checker or resolve package imports. Use `context.engine` for the engine API.
+
+In the scene, set `ProjectBehaviour.module` to `scripts/player.js`, not `scripts/player.ts`. Rebuild after editing the source, then Stop and Play to load the result. A failed compile reports diagnostics and leaves the previous bundle in place. Automatic builds in Triton and standalone export integration are separate work.

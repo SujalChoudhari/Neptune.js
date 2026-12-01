@@ -70,7 +70,7 @@ export class ProjectBehaviour extends Behaviour {
         } catch (error) {
             if (!this.disposed && generation === this.#loadGeneration) {
                 this.error = error;
-                try { this.instance?.destroy?.(); } finally { this.instance = null; }
+                this.#disposeInstance();
                 console.error('PROJECT_BEHAVIOUR_LOAD_FAILED', error);
             }
         } finally {
@@ -88,13 +88,7 @@ export class ProjectBehaviour extends Behaviour {
         if (this.disposed) return;
         this.#loadGeneration++;
         const currentGen = this.#loadGeneration;
-        try {
-            this.instance?.destroy?.();
-            this.instance?.onDispose?.();
-        } catch (err) {
-            console.warn('Error disposing previous module instance during reload:', err);
-        }
-        this.instance = null;
+        this.#disposeInstance();
         this.error = null;
         this.loading = true;
         return this.#doLoad(currentGen);
@@ -108,17 +102,22 @@ export class ProjectBehaviour extends Behaviour {
         this.instance?.update?.(deltaTime);
     }
 
+    #disposeInstance() {
+        const instance = this.instance;
+        this.instance = null;
+        for (const hook of ['destroy', 'onDispose']) {
+            try {
+                instance?.[hook]?.();
+            } catch (error) {
+                console.warn(`Error disposing project module (${hook}):`, error);
+            }
+        }
+    }
+
     destroy() {
         this.disposed = true;
         this.#loadGeneration++;
-        try {
-            this.instance?.destroy?.();
-            this.instance?.onDispose?.();
-        } catch (err) {
-            console.warn('Error disposing module on destroy:', err);
-        } finally {
-            this.instance = null;
-            super.destroy();
-        }
+        this.#disposeInstance();
+        super.destroy();
     }
 }

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -29,6 +31,23 @@ test('opt-in extension Inspector, context action and shared authored UI work in 
     t.after(() => browser.close());
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.25 });
     const extension = await readFile(new URL('../../examples/editor-extensions/box-collider-area.mjs', import.meta.url), 'utf8');
+    const moduleDir = await mkdtemp(join(tmpdir(), 'neptune-editor-module-'));
+    t.after(() => rm(moduleDir, { recursive: true, force: true }));
+    await writeFile(join(moduleDir, 'step.ts'), 'export const step: number = 3;');
+    await writeFile(join(moduleDir, 'game.ts'), `
+        import { step } from './step';
+        export function create(context: { engine: object }) {
+            return {
+                start() { globalThis.__gameplayTicks = Object.isFrozen(context.engine) ? 0 : -Infinity; },
+                update() { globalThis.__gameplayTicks += step; },
+                destroy() { globalThis.__gameplayDestroyed = true; },
+                onDispose() { delete globalThis.__gameplayTicks; }
+            };
+        }
+    `);
+    const compiler = fileURLToPath(new URL('../../scripts/build-project-module.mjs', import.meta.url));
+    execFileSync(process.execPath, [compiler, moduleDir, 'game.ts', 'game.js'], { stdio: 'pipe' });
+    const gameModule = await readFile(join(moduleDir, 'game.js'), 'utf8');
     const scene = {
         type: 'scene', schemaVersion: 1, version: '1.0.0', name: 'Extension scene', id: 'extension-scene',
         ui: { version: 1, elements: [{ id: 'caption', type: 'text', anchor: { x: 'center', y: 'top' }, x: 0, y: 10, width: 180, height: 28, text: 'Authored caption', align: 'center' }] },
@@ -42,7 +61,7 @@ test('opt-in extension Inspector, context action and shared authored UI work in 
         type: 'project', schemaVersion: 1, version: '1.0.0', name: 'Extension browser', mainScene: 'scenes/main.scene', scenes: [],
         editorExtensions: { version: 1, entries: [{ id: 'neptune.box-collider-area', path: 'tools/area.mjs', enabled: true }] }
     };
-    await context.addInitScript(({ scene, project, extension }) => {
+    await context.addInitScript(({ scene, project, extension, gameModule }) => {
         if (window !== window.top) return;
         if (!sessionStorage.getItem('extension-files')) sessionStorage.setItem('extension-files', JSON.stringify({ 'scenes/main.scene': scene, 'project.npt': project }));
         window.__files = JSON.parse(sessionStorage.getItem('extension-files'));
@@ -68,11 +87,11 @@ test('opt-in extension Inspector, context action and shared authored UI work in 
                     return true;
                 }
                 if (command === 'read_file' && args.path === 'tools/area.mjs') return extension;
-                if (command === 'read_file' && args.path === 'scripts/game.js') return 'export function create() { return {start() {globalThis.__gameplayStarted=true;}, destroy() {delete globalThis.__gameplayStarted;}}; }';
+                if (command === 'read_file' && args.path === 'scripts/game.js') return gameModule;
                 return null;
             }
         };
-    }, { scene, project, extension });
+    }, { scene, project, extension, gameModule });
     const page = await context.newPage();
     page.setDefaultTimeout(25_000);
     const errors = [];
@@ -90,7 +109,7 @@ test('opt-in extension Inspector, context action and shared authored UI work in 
     console.log('Extension integration: project opened');
     const frame = page.frameLocator('iframe[title="Scene View"]');
     await frame.getByText('Authored caption', { exact: true }).waitFor();
-    assert.equal(await frame.locator('body').evaluate(body => Boolean(body.ownerDocument.defaultView.__gameplayStarted)), false, 'edit preview does not start game behaviours');
+    assert.equal(await frame.locator('body').evaluate(body => '__gameplayTicks' in body.ownerDocument.defaultView), false, 'edit preview does not start game behaviours');
     await page.getByText('Test wall', { exact: true }).click();
     const width = page.getByRole('spinbutton', { name: 'Area (world units) X', exact: true });
     await width.waitFor();
@@ -130,11 +149,11 @@ test('opt-in extension Inspector, context action and shared authored UI work in 
     await page.getByTitle('Play', { exact: true }).click();
     const gameFrame = page.frameLocator('iframe[title="Game View"]');
     await gameFrame.getByText('Authored caption', { exact: true }).waitFor();
-    await page.waitForFunction(() => document.querySelector('iframe[title="Game View"]')?.contentWindow?.__gameplayStarted === true);
+    await page.waitForFunction(() => document.querySelector('iframe[title="Game View"]')?.contentWindow?.__gameplayTicks >= 3);
     await page.getByTitle('Stop', { exact: true }).click();
     await page.waitForFunction(() => {
         const target = document.querySelector('iframe[title="Game View"]')?.contentWindow;
-        return target?.game?.isRunning === false && !target.__gameplayStarted;
+        return target?.game?.isRunning === false && target.__gameplayDestroyed && !('__gameplayTicks' in target);
     });
     assert.deepEqual(errors, []);
 });

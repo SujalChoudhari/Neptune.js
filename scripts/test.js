@@ -73,6 +73,7 @@ const batches = [
     "tests/core-lifecycle-destruction.test.mjs",
     "tests/core-timing-random.test.mjs",
     "tests/core-project-modules.test.mjs",
+    "tests/build-project-module.test.mjs",
     "tests/physics-reconciliation.test.mjs",
     "tests/input-actions-remapping.test.mjs",
     "tests/world-chunks-portals.test.mjs",

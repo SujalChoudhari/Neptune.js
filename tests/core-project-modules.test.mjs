@@ -67,3 +67,20 @@ test('CORE-04: ProjectBehaviour handles invalid module paths without throwing un
     assert.equal(pb.instance, null);
     pb.destroy();
 });
+
+test('CORE-04: a throwing destroy hook does not prevent the other cleanup hook on reload or stop', async () => {
+    const component = new ProjectBehaviour();
+    const phases = [];
+    const brokenInstance = phase => ({
+        destroy() { throw new Error('fixture destroy failed'); },
+        onDispose() { phases.push(phase); }
+    });
+    component.instance = brokenInstance('reload');
+    const reload = component.reload();
+    assert.equal(component.instance, null);
+    component.instance = brokenInstance('stop');
+    component.destroy();
+    await reload;
+    assert.deepEqual(phases, ['reload', 'stop']);
+    assert.equal(component.instance, null);
+});

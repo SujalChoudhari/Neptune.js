@@ -534,3 +534,13 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
   - Editor build: `npm run build:editor` (`tsc -b && vite build`) built in 6.55s.
   - Editor lint: `npm run lint:editor` exited 0.
 - **Remaining Limitations:** Visual editor nodes in Triton authoring workspace for abilities (EDIT-05) and tilemap material painting UI (EDIT-03) remain scheduled for S15 authoring phases. Runtime schemas and validators are complete.
+
+### CORE-04 follow-up: author TypeScript and play the compiled module
+- **Status:** Claimed (bounded increment implemented and verified; full CORE-04 remains open)
+- **Owner/Date:** Naina / December 2, 2026
+- **Exact File Ownership:** `package.json`, `scripts/build-project-module.mjs`, `scripts/test.js`, `src/scripts/projectBehaviour.js`, `tests/core-project-modules.test.mjs`, `tests/build-project-module.test.mjs`, `triton/tests/editor-extensions-browser.test.js`, `docs/tutorials/editor-api.md`, this claim record.
+- **Prerequisites:** Existing project-relative JavaScript module contract, frozen engine API, and Triton Game View's resource bridge.
+- **Shared API/Schema Decisions:** Compile on demand outside the runtime; scenes still reference generated project-relative JavaScript. No schema, public import, or native interface changes.
+- **Implementation Checklist:** Add a project-local TypeScript bundling command, preserve last good output on compile failure, and verify compiled lifecycle through Play/Stop. Check cleanup hooks when an existing module throws during disposal.
+- **Checks and Evidence:** Six focused Node tests, Triton browser Play/Stop with compiled TypeScript and local imports, full npm test (406 legacy, 70 test batch, 412 test batch plus rejected-save harness, including ordinary-input Emberfall ending/reload), documentation generation and six docs-contract checks, Triton frontend build and lint. Browser used stubbed filesystem commands; not native Windows or standalone export evidence.
+- **Remaining Limitations:** Editor-triggered builds/imports, export integration, and native Windows verification.
