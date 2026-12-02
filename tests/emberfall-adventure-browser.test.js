@@ -122,3 +122,19 @@ test('death and retry return to the lantern while keeping encounter progress', {
   assert.equal(Number(await hud.getAttribute('data-health')), 125);
   assert.ok(Number(await hud.getAttribute('data-x')) < 4);
 });
+
+test('Emberfall shows the missing scene and HTTP status, then lets the player retry', { timeout: 35_000 }, async t => {
+  const { browser, url } = await fixture(t);
+  const page = await browser.newPage();
+  const scene = '**/scenes/adventure.scene';
+  await page.route(scene, route => route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' }));
+  await page.goto(url);
+  const begin = page.getByRole('button', { name: 'Begin journey' });
+  await begin.click();
+  const intro = page.locator('.intro');
+  await intro.filter({ hasText: 'The path could not be opened:' }).waitFor();
+  assert.match(await intro.innerText(), /scenes\/adventure\.scene.*404/);
+  await page.unroute(scene);
+  await begin.click();
+  await page.locator('#emberfall-hud').waitFor();
+});

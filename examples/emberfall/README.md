@@ -50,3 +50,13 @@ npm run serve
 - `scripts/game.js`: Classic ruins gameplay script.
 - `adventure.html`, `adventure.js`, `adventure.css`: Title screen, settings modal, and pause overlay with keyboard navigation.
 - `assets/`: Vector SVGs and pre-rendered PNG copies for characters, bosses, interactables, and environment props.
+
+## Export the standalone browser sample
+
+From the Neptune checkout with `npm ci` complete, build into a new folder outside the example. The parent folder must already exist.
+
+```sh
+npm run export:emberfall -- "./Emberfall Browser"
+```
+
+Serve that folder with any static HTTP host. Open `adventure.html` for the full adventure or `index.html` for Classic Ruins. Keep the relative file layout intact; the folder may be nested under other URL paths. The host needs neither Triton nor a Neptune checkout. The command deliberately refuses to overwrite an existing folder. This exports the shipped Emberfall sample, not arbitrary Triton projects.

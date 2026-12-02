@@ -143,13 +143,19 @@ if (emberCanvas) {
   requestAnimationFrame(animateEmbers);
 }
 
+async function loadJson(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`Could not load ${path} (HTTP ${response.status})`);
+  return response.json();
+}
+
 let started = false;
 async function begin(continueRun = false, classic = false) {
   if (started) return;
   started = true;
   playUiTone(587, 0.12);
   try {
-    const project = await (await fetch('./project.npt')).json();
+    const project = await loadJson('./project.npt');
     Storage.DeserializeProject(project);
     application.clearColor = Color.FromHex(0x111c1a);
     if (continueRun) sessionStorage.setItem(`${prefix}.continue`, '1');
@@ -159,7 +165,7 @@ async function begin(continueRun = false, classic = false) {
       const scenePath = new URLSearchParams(location.search).has('practice')
         ? './scenes/adventure.scene'
         : './scenes/expedition.scene';
-      const scene = await (await fetch(scenePath)).json();
+      const scene = await loadJson(scenePath);
       for (const actor of scene.entities) {
         for (const component of actor.components || []) {
           if (component.type === 'Sprite' && component.props.path?.startsWith('/assets/')) {

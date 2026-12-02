@@ -554,3 +554,13 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 - **Implementation Checklist:** Reproduce a compiling module that lacks `create`; reject it using the build metadata, preserve last good output, and rerun editor playback.
 - **Checks and Evidence:** Regression failed before the fix because the invalid bundle replaced the previous file. Seven focused checks, integrated npm test (including browser Triton Play/Stop and ordinary-input Emberfall expedition), documentation generation and six docs-contract checks passed.
 - **Remaining Limitations:** Runtime still checks whether `create` is callable; automatic editor builds, standalone export and native Windows remain separate.
+
+### SHIP-01 follow-up: standalone Emberfall browser output
+- **Status:** Claimed (bounded sample export verified; generic project export remains open)
+- **Owner/Date:** Naina / December 3, 2026
+- **Exact File Ownership:** `package.json`, `scripts/export-emberfall.mjs`, `scripts/test.js`, `examples/emberfall/adventure.js`, `examples/emberfall/README.md`, `tests/emberfall-export-browser.test.js`, `tests/emberfall-adventure-browser.test.js`, this claim record.
+- **Prerequisites:** Existing Emberfall browser entry points, runtime asset and ProjectBehaviour paths, and esbuild from the root toolchain.
+- **Shared API/Schema Decisions:** Keep both public HTML routes and their project-relative assets. Serve the output as plain static files without Triton or a checkout. No project schema or editor contract changes.
+- **Implementation Checklist:** Bundle both browser entry points, copy the required runtime files without replacing existing output directories, test on a nested static origin and surface a missing-project/scene HTTP error to the player.
+- **Checks and Evidence:** Browser test serves the output only, under a nested URL containing a space. Adventure practice supports ordinary input, save and Continue; the default expedition and Classic Ruins start, and project scripts and art load from the output. A missing scene now reports its path and status, and retry works; a second export does not replace an existing folder. Full npm test (406 legacy, 70 and 415 Node checks plus the rejected-save harness), docs generation and six docs-contract checks passed.
+- **Remaining Limitations:** General project and compiled TypeScript export, export UI, native Windows packaging and clean-machine verification.

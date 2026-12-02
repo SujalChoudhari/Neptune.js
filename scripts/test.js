@@ -102,6 +102,7 @@ const batches = [
     "tests/showcase-browser-playability.test.mjs",
     "tests/tester-async.test.js",
     "tests/emberfall-adventure-browser.test.js",
+    "tests/emberfall-export-browser.test.js",
     "tests/emberfall-expedition-browser.test.js",
     "tests/authored-ui-browser.test.mjs",
     "triton/tests/editor-extensions-browser.test.js",
