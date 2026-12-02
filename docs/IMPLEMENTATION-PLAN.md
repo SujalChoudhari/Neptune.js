@@ -544,3 +544,13 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 - **Implementation Checklist:** Add a project-local TypeScript bundling command, preserve last good output on compile failure, and verify compiled lifecycle through Play/Stop. Check cleanup hooks when an existing module throws during disposal.
 - **Checks and Evidence:** Six focused Node tests, Triton browser Play/Stop with compiled TypeScript and local imports, full npm test (406 legacy, 70 test batch, 412 test batch plus rejected-save harness, including ordinary-input Emberfall ending/reload), documentation generation and six docs-contract checks, Triton frontend build and lint. Browser used stubbed filesystem commands; not native Windows or standalone export evidence.
 - **Remaining Limitations:** Editor-triggered builds/imports, export integration, and native Windows verification.
+
+### CORE-04 maintenance: reject bundles that omit the behaviour entry point
+- **Status:** Claimed (bounded validation fix verified; full CORE-04 remains open)
+- **Owner/Date:** Naina / December 2, 2026
+- **Exact File Ownership:** `scripts/build-project-module.mjs`, `tests/build-project-module.test.mjs`, `docs/tutorials/editor-api.md`, this claim record.
+- **Prerequisites:** CORE-04 TypeScript build and the existing runtime `create(context)` contract.
+- **Shared API/Schema Decisions:** No scene schema or runtime interface changes. A build with no named `create` export fails before replacing any previous output.
+- **Implementation Checklist:** Reproduce a compiling module that lacks `create`; reject it using the build metadata, preserve last good output, and rerun editor playback.
+- **Checks and Evidence:** Regression failed before the fix because the invalid bundle replaced the previous file. Seven focused checks, integrated npm test (including browser Triton Play/Stop and ordinary-input Emberfall expedition), documentation generation and six docs-contract checks passed.
+- **Remaining Limitations:** Runtime still checks whether `create` is callable; automatic editor builds, standalone export and native Windows remain separate.

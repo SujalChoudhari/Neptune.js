@@ -25,3 +25,19 @@ test('CORE-04: TypeScript and its local imports build into one usable browser mo
     assert.throws(invoke, error => error.status === 1 && /player\.ts/.test(error.stderr.toString()));
     assert.deepEqual(await readFile(output), compiled, 'a failed build preserves the last working module');
 });
+
+test('CORE-04: a bundle without a create export does not replace the last working module', async t => {
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'neptune-project-'));
+    t.after(() => rm(folder, { recursive: true, force: true }));
+    const source = path.join(folder, 'player.ts');
+    const output = path.join(folder, 'player.js');
+    const invoke = () => execFileSync(process.execPath, [cli, folder, 'player.ts', 'player.js'], { stdio: 'pipe' });
+
+    await writeFile(source, 'export const create = (): number => 42;');
+    invoke();
+    const previous = await readFile(output);
+    await writeFile(source, 'export const renamedCreate = (): number => 42;');
+
+    assert.throws(invoke, error => error.status === 1 && /export create\(context\)/.test(error.stderr.toString()));
+    assert.deepEqual(await readFile(output), previous);
+});

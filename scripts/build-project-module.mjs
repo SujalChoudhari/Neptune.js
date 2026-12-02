@@ -40,6 +40,7 @@ async function compile(rootArgument, sourceArgument, outputArgument) {
         target: 'es2022',
         bundle: true,
         write: false,
+        metafile: true,
         logLevel: 'silent',
         tsconfigRaw: {},
         plugins: [{
@@ -63,6 +64,10 @@ async function compile(rootArgument, sourceArgument, outputArgument) {
 
     if (result.outputFiles.length !== 1 || result.outputFiles[0].path !== output) {
         throw new Error('A project module build must produce exactly one JavaScript file');
+    }
+    const [moduleMetadata] = Object.values(result.metafile.outputs);
+    if (!moduleMetadata?.exports.includes('create')) {
+        throw new Error(`${sourceArgument} must export create(context)`);
     }
     const staging = await mkdtemp(path.join(folder, '.neptune-module-'));
     try {
