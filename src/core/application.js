@@ -270,6 +270,7 @@ export class Application {
             let data;
             if (typeof pathOrData === 'string') {
                 const response = await fetch(pathOrData);
+                if (!response.ok) throw new Error(`Could not load scene ${pathOrData} (HTTP ${response.status})`);
                 data = await response.json();
             } else {
                 data = pathOrData;

@@ -574,3 +574,14 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 - **Implementation Checklist:** Reproduce a later invalid binding destroying configured controls; check both merge modes, reject malformed context containers, and verify valid restore still works.
 - **Checks and Evidence:** Two failing-first regressions and all seven input-action checks passed. Chromium keyboard smoke verified the original movement key still works after a failed restore in both merge and replacement modes. Integrated npm test, docs generation and six docs-contract checks passed. No open repository issues were returned; no issue changes made.
 - **Remaining Limitations:** Controller disconnect/capture and their live-device proof are outside this change.
+
+### SHIP-01 follow-up: export a stand-alone authored project
+- **Status:** Claimed (CLI increment verified; full release gate remains open)
+- **Owner/Date:** Naina / December 4, 2026
+- **Exact File Ownership:** `package.json`, `scripts/export-project.mjs`, `scripts/project-browser-entry.js`, `scripts/test.js`, `src/core/application.js`, `tests/project-export-browser.test.js`, `README.md`, this claim record.
+- **Prerequisites:** CORE-04 produces self-contained project-relative JS; S17 defines clean static-host proof.
+- **Shared API/Schema Decisions:** Keep the saved manifest and relative scene/asset paths. Default browser launch uses the existing application, scene and module APIs and does not change the Emberfall entry.
+- **Implementation Checklist:** Provide a CLI for saved project manifests, package supported files only, exercise an independently hosted project with compiled TS. Reproduce and fix the wrong startup error for an HTTP scene failure.
+- **Checks and Evidence:** Failing-first Chromium check showed a JSON error for an HTTP 404; the previous active scene is now preserved and the failure names the file and status. Fresh browser export fixture under a nested URL with spaces verified real keyboard movement from a compiled TypeScript module with a relative import, a local sprite, missing-scene retry on the same page, exact-case main scene, and no overwrite. The generic CLI also started the actual Emberfall Ruins project from an isolated host. Integrated npm test (406 legacy, 70 and 419 Node checks plus the rejected-save harness), full Emberfall expedition with ordinary controls/reload, docs generation and six docs-contract checks passed.
+- **Remaining Limitations:** Editor-triggered export, non-standard file layouts and Windows package/clean-machine verification.
+- **Next:** Plan and verify a Triton-triggered export that does not depend on system Node in the packaged editor; keep native evidence separate from browser proof.

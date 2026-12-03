@@ -11,6 +11,7 @@
     "test:engine": "node tests/index.js",
     "serve": "node scripts/serve.js",
     "dev:editor": "npm --prefix triton run dev",
+    "export:project": "node scripts/export-project.mjs",
     "export:emberfall": "node scripts/export-emberfall.mjs",
     "build:project-module": "node scripts/build-project-module.mjs",
     "build:editor": "npm --prefix triton run build",
