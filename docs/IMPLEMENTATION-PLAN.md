@@ -564,3 +564,13 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 - **Implementation Checklist:** Bundle both browser entry points, copy the required runtime files without replacing existing output directories, test on a nested static origin and surface a missing-project/scene HTTP error to the player.
 - **Checks and Evidence:** Browser test serves the output only, under a nested URL containing a space. Adventure practice supports ordinary input, save and Continue; the default expedition and Classic Ruins start, and project scripts and art load from the output. A missing scene now reports its path and status, and retry works; a second export does not replace an existing folder. Full npm test (406 legacy, 70 and 415 Node checks plus the rejected-save harness), docs generation and six docs-contract checks passed.
 - **Remaining Limitations:** General project and compiled TypeScript export, export UI, native Windows packaging and clean-machine verification.
+
+### INPUT-02 maintenance: preserve controls when a saved remap is invalid
+- **Status:** Claimed (bounded fix verified; broader INPUT-02 remains open)
+- **Owner/Date:** Naina / December 3, 2026
+- **Exact File Ownership:** `src/input/actions.js`, `tests/input-actions-remapping.test.mjs`, this claim record.
+- **Prerequisites:** Existing InputActions context and version 1 persistence contracts.
+- **Shared API/Schema Decisions:** Keep schema and successful merge/replacement semantics. Validate the entire saved binding set before changing active mappings.
+- **Implementation Checklist:** Reproduce a later invalid binding destroying configured controls; check both merge modes, reject malformed context containers, and verify valid restore still works.
+- **Checks and Evidence:** Two failing-first regressions and all seven input-action checks passed. Chromium keyboard smoke verified the original movement key still works after a failed restore in both merge and replacement modes. Integrated npm test, docs generation and six docs-contract checks passed. No open repository issues were returned; no issue changes made.
+- **Remaining Limitations:** Controller disconnect/capture and their live-device proof are outside this change.

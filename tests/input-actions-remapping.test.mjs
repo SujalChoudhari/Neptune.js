@@ -115,3 +115,34 @@ test('INPUT-03: InputCoordinates canvasToWorld and worldToCanvas round-trip', ()
     assert.ok(Math.abs(convertedBack.x - originalWorld.x) < 1e-6);
     assert.ok(Math.abs(convertedBack.y - originalWorld.y) < 1e-6);
 });
+
+test('INPUT-02: A failed saved binding restore leaves existing controls intact', () => {
+    for (const merge of [false, true]) {
+        const input = new InputActions({ attack: ['SPACE'], moveUp: ['W'] }, { context: 'gameplay' });
+        input.bind('close', ['ESCAPE'], 'menu');
+        const original = input.serializeBindings();
+
+        assert.throws(() => input.restoreBindings({
+            version: 1,
+            contexts: { gameplay: { attack: ['F'] }, menu: { close: ['NOT_A_REAL_KEY'] } }
+        }, { merge }), /Unknown keyboard binding/);
+        assert.deepEqual(input.serializeBindings(), original);
+
+        input.restoreBindings({ version: 1, contexts: { gameplay: { attack: ['F'] } } }, { merge });
+        const restored = input.serializeBindings().contexts;
+        assert.equal(restored.gameplay.attack[0].code, 70);
+        assert.equal(Boolean(restored.gameplay.moveUp), merge);
+        assert.equal(Boolean(restored.menu), merge);
+        input.dispose();
+    }
+});
+
+test('INPUT-02: Empty array or null is not a saved context map', () => {
+    const input = new InputActions({ attack: ['SPACE'] });
+    const original = input.serializeBindings();
+    for (const contexts of [[], { default: [] }, { default: null }]) {
+        assert.throws(() => input.restoreBindings({ version: 1, contexts }), TypeError);
+        assert.deepEqual(input.serializeBindings(), original);
+    }
+    input.dispose();
+});

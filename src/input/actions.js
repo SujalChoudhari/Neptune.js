@@ -134,11 +134,16 @@ export class InputActions {
     }
 
     bind(action, keys, context = this.#context) {
+        this.#storeBinding(this.#contexts, action, keys, context);
+        return this;
+    }
+
+    #storeBinding(contexts, action, keys, context) {
         if (typeof action !== "string" || !action.trim()) throw new TypeError("Input action name must be non-empty");
         if (typeof context !== "string" || !context.trim()) throw new TypeError("Input context name must be non-empty");
-        if (!this.#contexts.has(context)) this.#contexts.set(context, new Map());
-        this.#contexts.get(context).set(action, normalizeBindings(keys));
-        return this;
+        const bindings = normalizeBindings(keys);
+        if (!contexts.has(context)) contexts.set(context, new Map());
+        contexts.get(context).set(action, bindings);
     }
 
     unbind(action, context = this.#context) {
@@ -303,17 +308,20 @@ export class InputActions {
     }
 
     restoreBindings(data, { merge = false } = {}) {
-        if (!data || typeof data !== "object" || data.version !== 1 || !data.contexts) {
+        const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+        if (!isRecord(data) || data.version !== 1 || !isRecord(data.contexts)) {
             throw new TypeError("Invalid serialized input bindings schema");
         }
-        if (!merge) {
-            this.#contexts.clear();
-        }
+        const restored = merge
+            ? new Map([...this.#contexts].map(([context, bindings]) => [context, new Map(bindings)]))
+            : new Map();
         for (const [ctx, actionsMap] of Object.entries(data.contexts)) {
+            if (!isRecord(actionsMap)) throw new TypeError(`Invalid serialized input context '${ctx}'`);
             for (const [action, bindings] of Object.entries(actionsMap)) {
-                this.bind(action, bindings, ctx);
+                this.#storeBinding(restored, action, bindings, ctx);
             }
         }
+        this.#contexts = restored;
         return this;
     }
 
