@@ -114,6 +114,13 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
     });
     await page.goto(origin + base);
     const play = page.getByRole('button', { name: 'Play Game' });
+    const savedManifest = await readFile(join(output, 'project.npt'));
+    await writeFile(join(output, 'project.npt'), '{not json');
+    await play.click();
+    await page.getByText('Invalid project manifest project.npt:', { exact: false }).waitFor();
+    assert.equal(await page.evaluate(() => window.game.isRunning), false);
+    await writeFile(join(output, 'project.npt'), savedManifest);
+
     const backup = join(workspace, 'scene-backup');
     await rename(join(output, scenePath), backup);
     await play.click();

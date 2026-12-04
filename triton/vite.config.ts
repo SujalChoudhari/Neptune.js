@@ -2,6 +2,7 @@ import { defineConfig, normalizePath, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from "path"
 import { build as bundleEngine } from 'esbuild'
+import { buildProjectLauncher } from '../scripts/project-export-launcher.mjs'
 
 const engineEntry = path.resolve(__dirname, '../src/neptune.js')
 
@@ -27,9 +28,21 @@ function neptuneRuntimeUrl(): Plugin {
   }
 }
 
+function neptuneExportKit(): Plugin {
+  return {
+    name: 'neptune-export-kit',
+    apply: 'build',
+    async generateBundle() {
+      for (const [name, source] of Object.entries(await buildProjectLauncher())) {
+        this.emitFile({ type: 'asset', fileName: `neptune-export/${name}`, source })
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), neptuneRuntimeUrl()],
+  plugins: [react(), neptuneRuntimeUrl(), neptuneExportKit()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

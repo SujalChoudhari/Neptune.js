@@ -9,7 +9,12 @@ play.onclick = async () => {
     try {
         const response = await fetch('./project.npt');
         if (!response.ok) throw new Error(`Could not load project.npt (HTTP ${response.status})`);
-        const project = Storage.DeserializeProject(await response.json());
+        let project;
+        try {
+            project = Storage.DeserializeProject(await response.json());
+        } catch (error) {
+            throw new Error(`Invalid project manifest project.npt: ${error.message}`, { cause: error });
+        }
         document.title = project.name || 'Neptune Game';
         await application.loadScene(project.mainScene);
         application.start();

@@ -42,11 +42,13 @@ From the Neptune checkout, with the root dependencies installed:
 npm run export:project -- "path/to/My Project.npt" "path/to/site/New Village"
 ```
 
-The destination must be a new folder outside the project, with an existing parent. Serve that folder over HTTP and open its index page. The output includes the bundled runtime and does not need Triton, Node or the Neptune checkout on the host. The launch button loads the project's **Main Scene** and reports the path and status if it cannot load. You can retry without reloading the page.
+The destination must be a new folder outside the project, with an existing parent. Serve that folder over HTTP and open its index page. The output includes the bundled runtime and does not need Triton, Node or the Neptune checkout on the host. The launch button loads the project's **Main Scene**. It identifies invalid project manifest data and names the file and HTTP status of a missing scene. You can retry without reloading the page.
 
 Use an exact-case, project-relative `.scene` or `.scn` file under `scenes/`. The CLI copies `.scene`, `.scn`, `.map` and JSON in `scenes/`; maps and JSON in `maps/`; PNG, JPEG, WebP, SVG, WAV, MP3, OGG and JSON in `assets/`; JSON in `data/`; and JavaScript in `scripts/`. Paths and nested directories are preserved. Use project-relative references and keep only files you intend to ship in these formats in those folders. Hidden files, dependency folders, TypeScript sources and unrelated top-level files are not included. The engine LICENSE is included unchanged; include any notices required by your project assets before sharing the export.
 
 Compile TypeScript behaviours first with `npm run build:project-module -- <project-folder> <entry.ts> <output.js>`, putting the output in `scripts/` and pointing the scene's ProjectBehaviour at that JavaScript file. Runtime modules must be self-contained. The CLI does not package custom webpages, validate every asset reference or integrate with Triton's Windows UI; keep using `export:emberfall` for Emberfall's custom title menu and both sample routes.
+
+The Triton production frontend build also emits the same launcher files under `triton/dist/neptune-export/`, ready for use by a future editor export command. The kit alone is not a game: the command still needs to copy the selected project's manifest and runtime files.
 
 ## Verify a change
 
