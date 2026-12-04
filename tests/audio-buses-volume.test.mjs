@@ -133,3 +133,32 @@ test("AudioBusSystem: dynamic custom bus creation and change event dispatch", ()
     audio.toggleMute("sfx");
     assert.equal(audio.getEffectiveVolume("ambient"), 0.0);
 });
+
+test("AudioBusSystem: finding a registered master retains the descendants and user gain", () => {
+    const audio = new AudioBusSystem();
+    audio.setVolume("master", 0.5);
+    const master = audio.getBus("master");
+    assert.equal(audio.createBus("master"), master);
+    assert.equal(audio.getEffectiveVolume("music"), 0.4);
+    audio.setMuted("master", true);
+    assert.equal(audio.getEffectiveVolume("music"), 0);
+    assert.equal(audio.getEffectiveVolume("ui"), 0);
+});
+
+test("AudioBusSystem: trimmed registration and lookup use the same preference key", () => {
+    const audio = new AudioBusSystem();
+    const ambient = audio.createBus(" ambient ", { parent: " sfx ", volume: 0.5 });
+    assert.equal(audio.getBus("ambient"), ambient);
+    assert.equal(audio.createBus("ambient"), ambient);
+    audio.setVolume("sfx", 0.6);
+    assert.equal(audio.getEffectiveVolume(" ambient "), 0.3);
+    const prefs = JSON.parse(JSON.stringify(audio.exportPreferences()));
+    assert.deepEqual(prefs.ambient, { volume: 0.5, muted: false });
+    assert.equal(Object.hasOwn(prefs, " ambient "), false);
+    const restored = new AudioBusSystem();
+    restored.createBus("ambient", { parent: "sfx" });
+    restored.importPreferences(prefs);
+    assert.equal(restored.getEffectiveVolume("ambient"), 0.3);
+    restored.importPreferences({ " ambient ": { volume: 0.25 } });
+    assert.equal(restored.getEffectiveVolume("ambient"), 0.15);
+});

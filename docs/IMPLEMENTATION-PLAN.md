@@ -585,3 +585,14 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 - **Checks and Evidence:** Failing-first Chromium check showed a JSON error for an HTTP 404; the previous active scene is now preserved and the failure names the file and status. Fresh browser export fixture under a nested URL with spaces verified real keyboard movement from a compiled TypeScript module with a relative import, a local sprite, missing-scene retry on the same page, exact-case main scene, and no overwrite. The generic CLI also started the actual Emberfall Ruins project from an isolated host. Integrated npm test (406 legacy, 70 and 419 Node checks plus the rejected-save harness), full Emberfall expedition with ordinary controls/reload, docs generation and six docs-contract checks passed.
 - **Remaining Limitations:** Editor-triggered export, non-standard file layouts and Windows package/clean-machine verification.
 - **Next:** Plan and verify a Triton-triggered export that does not depend on system Node in the packaged editor; keep native evidence separate from browser proof.
+
+### AUDIO-01 maintenance: retain registered mixer buses
+- **Status:** Claimed (bounded fix verified; full S13 remains open).
+- **Owner/Date:** Naina / December 4, 2026 IST.
+- **Exact File Ownership:** `src/audio/audioBuses.js`, `tests/audio-buses-volume.test.mjs`, this claim record.
+- **Prerequisites:** Existing AUDIO-01 hierarchy and separate audio preferences (S13).
+- **Shared API/Schema Decisions:** A repeated registration returns the existing bus, as documented; use the same trimmed name for registration, lookup and parents. Preferences retain their shape and still accept keys previously saved with whitespace.
+- **Implementation Checklist:** Reproduce registration disconnecting descendants from master mute; preserve identity, gain and saved preference keys; exercise actual browser module loading and settings reload.
+- **Checks and Evidence:** Two failing-first regressions and all eight focused tests passed. Chromium loaded the actual mixer module, checked composed gain and master mute, reloaded persisted preferences, then recovered the original gain on unmute. Integrated npm test passed (406 legacy, 70 and 421 Node checks plus the rejected-save harness), including the full ordinary-input Emberfall expedition with reload. Triton browser checks used temporary npm dependencies, not a frozen Yarn install. Docs generation and six contract checks passed.
+- **Remaining Limitations:** Mixer state was verified, not audible playback, native Windows, or full S13 acceptance.
+- **Next nightly:** Standalone export from Triton remains separate; this pass does not touch export, editor or packaging files.

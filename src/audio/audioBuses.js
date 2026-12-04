@@ -101,7 +101,7 @@ export class AudioBusSystem extends Component {
     }
 
     /**
-     * Create or retrieve an audio bus.
+     * Create an audio bus or return the existing bus without reconfiguring it.
      * @param {string} name
      * @param {Object} [config]
      * @param {string|AudioBus} [config.parent="master"]
@@ -110,10 +110,12 @@ export class AudioBusSystem extends Component {
      * @returns {AudioBus}
      */
     createBus(name, { parent = "master", volume = 1.0, muted = false } = {}) {
-        nonEmptyString(name, "name");
+        name = nonEmptyString(name, "name");
+        if (this.buses.has(name)) return this.buses.get(name);
+
         let parentBus = null;
         if (parent) {
-            parentBus = typeof parent === "string" ? this.buses.get(parent) ?? null : parent;
+            parentBus = typeof parent === "string" ? this.buses.get(parent.trim()) ?? null : parent;
         }
 
         const bus = new AudioBus(name, { parent: parentBus, volume, muted });
@@ -127,7 +129,7 @@ export class AudioBusSystem extends Component {
      * @returns {AudioBus}
      */
     getBus(name) {
-        nonEmptyString(name, "name");
+        name = nonEmptyString(name, "name");
         if (!this.buses.has(name)) {
             throw new Error(`Audio bus "${name}" not found`);
         }
@@ -210,12 +212,13 @@ export class AudioBusSystem extends Component {
     importPreferences(prefs) {
         if (!prefs || typeof prefs !== "object") return;
         for (const [name, config] of Object.entries(prefs)) {
-            if (this.buses.has(name) && config && typeof config === "object") {
+            const bus = this.buses.get(name.trim());
+            if (bus && config && typeof config === "object") {
                 if (typeof config.volume === "number" && Number.isFinite(config.volume)) {
-                    this.buses.get(name).volume = Math.max(0, Math.min(1, config.volume));
+                    bus.volume = Math.max(0, Math.min(1, config.volume));
                 }
                 if (typeof config.muted === "boolean") {
-                    this.buses.get(name).muted = config.muted;
+                    bus.muted = config.muted;
                 }
             }
         }
