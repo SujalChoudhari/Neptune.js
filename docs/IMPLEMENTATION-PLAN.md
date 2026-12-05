@@ -617,3 +617,14 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 - **Checks and Evidence:** The replacement regression failed before the fix. Ten focused audio tests passed, including invalid registration preserving active playback. Chromium 158 played two real WAV voices, kept both playing after invalid registration, and verified that a valid replacement paused and reset both old voices and played with the new one-voice limit. Integrated npm test passed (406 legacy, 70 and 423 Node checks plus the rejected-save harness), including the full Emberfall expedition and reload. Docs generation and six contract checks passed. No open GitHub issues were returned.
 - **Remaining Limitations:** Scene-wide ownership and disposal, missing-resource diagnostics, and music transitions are separate.
 - **Next nightly:** Resume SHIP-01 native Triton export from the shared launcher kit. This audio change does not touch packaging or export.
+
+### SHIP-01 follow-up: preflight the saved Main Scene before browser export
+- **Status:** Verified for CLI Main Scene preflight; full SHIP-01 remains open.
+- **Owner/Date:** Naina / December 6, 2026 IST.
+- **Exact File Ownership:** `scripts/export-project.mjs`, `tests/project-export-browser.test.js`, `README.md`, this claim record.
+- **Prerequisites:** SHIP-01 generic browser export and CORE-04 compiled project modules.
+- **Shared API/Schema Decisions:** Preserve all copied bits and layout. Reuse runtime scene and module path validation; check configured ProjectBehaviour modules in the Main Scene against the exact-case export file set without importing scripts or constructing runtime objects.
+- **Checklist:** Reproduce the current false success with a missing compiled module; improve invalid manifest diagnostics; prove preflight leaves no destination and the corrected project still runs from an isolated static host.
+- **Checks and Evidence:** Before the fix, the CLI wrote an export even though the main scene named an uncompiled module. The CLI now rejects that, a wrong-case module on a nested layer entity, an incompatible scene version, and malformed manifest JSON without creating the destination. The corrected fixture played from a static subdirectory in Chromium with a sprite, compiled local module and keyboard movement; the standalone Emberfall Ruins project also started. Full npm test passed (406 legacy, 70 and 423 Node checks plus the rejected-save harness), including the ordinary-input expedition with reload. Docs generation and six contract checks passed.
+- **Remaining Limitations:** Native Triton export, transitive references and other scenes remain separate.
+- **Next:** Carry compatible preflight into the native copy path once a Rust/Tauri-capable environment is available. Prove an Inspector edit through save, reopen, editor export and isolated browser play. A clean Windows install is still a separate gate.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -58,13 +58,17 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
     }
     const project = { type: 'project', schemaVersion: 1, name: 'New Village', mainScene: scenePath, scenes: [] };
     await writeFile(manifest, JSON.stringify(project));
-    await writeFile(join(source, scenePath), JSON.stringify({
+    const authoredScene = {
         type: 'scene', schemaVersion: 1, id: 'town-square', name: 'Town Square',
         entities: [{ name: 'Player', transform: { position: { x: 1, y: 1 } }, components: [
             { type: 'Sprite', props: { path: imagePath, width: 1, height: 1 } },
             { type: 'ProjectBehaviour', props: { module: modulePath, settings: {} } }
-        ] }]
-    }));
+        ] }],
+        layers: [{ type: 'object_layer', entities: [{ name: 'Decor', children: [{
+            name: 'Wind chime', components: [{ type: 'ProjectBehaviour', props: { module: 'scripts/chime.js' } }]
+        }] }] }]
+    };
+    await writeFile(join(source, scenePath), JSON.stringify(authoredScene));
     await copyFile(new URL('./test.png', import.meta.url), join(source, imagePath));
     await writeFile(join(source, 'scripts', 'movement.ts'), 'export const step: number = 2;');
     await writeFile(join(source, 'scripts', 'player.ts'), `
@@ -85,7 +89,23 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
         fileURLToPath(new URL('../scripts/' + script, import.meta.url)), ...args
     ], { stdio: 'pipe' });
     const exportGame = dir => run('export-project.mjs', manifest, dir);
+    const assertNoExport = async (name, error) => {
+        const target = join(parent, name);
+        assert.throws(() => exportGame(target), e => e.status === 1 && error.test(e.stderr.toString()));
+        await assert.rejects(access(target), { code: 'ENOENT' });
+    };
+    await assertNoExport('Uncompiled', /Town Square\.scene.*Player.*scripts\/player\.js.*not included/i);
     run('build-project-module.mjs', source, 'scripts/player.ts', modulePath);
+    await writeFile(join(source, 'scripts', 'Chime.js'), 'export const create = () => ({});');
+    await assertNoExport('Wrong module case', /Town Square\.scene.*Wind chime.*scripts\/chime\.js.*not included/i);
+    await rm(join(source, 'scripts', 'Chime.js'));
+    await writeFile(join(source, 'scripts', 'chime.js'), 'export const create = () => ({});');
+    await writeFile(join(source, scenePath), JSON.stringify({ ...authoredScene, schemaVersion: 99 }));
+    await assertNoExport('Incompatible scene', /Invalid Main Scene scenes\/Town Square\.scene: Unsupported scene schema version/i);
+    await writeFile(join(source, scenePath), JSON.stringify(authoredScene));
+    await writeFile(manifest, '{bad JSON');
+    await assertNoExport('Bad manifest', /Invalid project manifest Village\.npt:/);
+    await writeFile(manifest, JSON.stringify(project));
     exportGame(output);
     assert.deepEqual(await readFile(join(output, 'project.npt')), await readFile(manifest));
     const game = await readFile(join(output, 'game.js'));
