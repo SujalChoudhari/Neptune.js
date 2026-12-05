@@ -96,6 +96,7 @@ const batches = [
     "tests/physics-spatial-grid.test.mjs",
     "tests/world-metadata-schema.test.mjs",
     "tests/audio-buses-volume.test.mjs",
+    "tests/audio-mixer-replacement.test.mjs",
     "tests/versioned-save.test.mjs",
     "tests/navigation-grid.test.mjs",
     "tests/showcase-smoke.test.mjs",

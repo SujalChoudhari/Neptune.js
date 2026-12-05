@@ -73,13 +73,15 @@ export class AudioMixer {
     }
 
     /**
-     * Register a sound effect.
+     * Register a sound effect, stopping any voices in the replaced pool.
      * @param {string} name 
      * @param {string} path 
      * @param {number} poolSize 
      */
     addSound(name, path, poolSize = 5) {
-        this.sounds[name] = new SoundPool(path, poolSize);
+        const replacement = new SoundPool(path, poolSize);
+        if (Object.hasOwn(this.sounds, name)) this.sounds[name].stopAll();
+        this.sounds[name] = replacement;
     }
 
     /**
