@@ -154,3 +154,66 @@ test('WORLD-03: PortalRegistry links portals, handles locks, and diagnoses missi
 
     PortalRegistry.clear();
 });
+
+test('WORLD-02: overlapping updates attach each chunk only once', async t => {
+    const manager = new ChunkManager({ loadRadius: 0, prefetchRadius: 0 });
+    t.after(() => manager.dispose());
+    const scene = new Entity('Scene');
+    let finish;
+    const gate = new Promise(resolve => { finish = resolve; });
+    let loads = 0;
+    manager.setLoader(async () => {
+        loads++;
+        await gate;
+        return { entities: [new Entity('Spawn')] };
+    });
+    const first = manager.updatePosition(0, 0, scene);
+    const second = manager.updatePosition(1, 1, scene);
+    finish();
+    await Promise.all([first, second]);
+    assert.equal(loads, 1);
+    assert.equal(scene.children.length, 1);
+    manager.unloadChunk(0, 0);
+    assert.equal(scene.children.length, 0);
+});
+
+test('WORLD-02: a canceled load finishing late cannot evict the replacement', async t => {
+    const manager = new ChunkManager({ loadRadius: 0, prefetchRadius: 0, unloadRadius: 0 });
+    t.after(() => manager.dispose());
+    const scene = new Entity('Scene');
+    const finishOrigin = [];
+    manager.setLoader(cx => cx !== 0 ? { entities: [] } : new Promise(resolve => {
+        finishOrigin.push(() => resolve({ entities: [new Entity('Spawn')] }));
+    }));
+    const original = manager.updatePosition(0, 0, scene);
+    await manager.updatePosition(160, 0, scene);
+    const replacement = manager.updatePosition(0, 0, scene);
+    finishOrigin[0]();
+    await original;
+    const follower = manager.updatePosition(1, 0, scene);
+    const loads = finishOrigin.length;
+    finishOrigin.slice(1).forEach(finish => finish());
+    await Promise.all([replacement, follower]);
+    assert.equal(loads, 2);
+    assert.equal(scene.children.length, 1);
+});
+
+test('WORLD-02: a newer scene request cancels the pending load at the same coordinates', async t => {
+    const manager = new ChunkManager({ loadRadius: 0, prefetchRadius: 0 });
+    t.after(() => manager.dispose());
+    const oldScene = new Entity('Old Scene');
+    const newScene = new Entity('New Scene');
+    const requests = [];
+    manager.setLoader((cx, cy, { signal }) => new Promise(resolve => {
+        requests.push({ signal, resolve: () => resolve({ entities: [new Entity('Spawn')] }) });
+    }));
+    const obsolete = manager.loadChunk(0, 0, oldScene);
+    const current = manager.loadChunk(0, 0, newScene);
+    assert.equal(requests[0].signal.aborted, true);
+    requests[1].resolve();
+    await current;
+    requests[0].resolve();
+    assert.equal(await obsolete, null);
+    assert.equal(oldScene.children.length, 0);
+    assert.equal(newScene.children.length, 1);
+});

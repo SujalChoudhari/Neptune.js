@@ -12,7 +12,7 @@ export class ChunkManager {
     #unloadRadius;
     #loader = null;
     #loadedChunks = new Map();     // key -> { cx, cy, entities: Entity[], data: any }
-    #pendingLoads = new Map();     // key -> { abortController, promise }
+    #pendingLoads = new Map();     // key -> { abortController, scene, promise }
     #prefetchedChunks = new Map(); // key -> Promise<any>
     #chunkChanges = new Map();     // key -> Map<changeId, changeData>
     #activeCenter = { cx: 0, cy: 0 };
@@ -152,12 +152,34 @@ export class ChunkManager {
         if (this.#loadedChunks.has(key)) return this.#loadedChunks.get(key);
         if (!this.#loader) return null;
 
-        const abortController = new AbortController();
-        const loadPromise = this.#loader(cx, cy, { signal: abortController.signal, changes: this.getChanges(cx, cy) });
-        this.#pendingLoads.set(key, { abortController, promise: loadPromise });
+        const previous = this.#pendingLoads.get(key);
+        if (previous?.scene === scene && !previous.abortController.signal.aborted) {
+            return previous.promise;
+        }
 
+        const abortController = new AbortController();
+        let resolveLoad;
+        let rejectLoad;
+        const loadResult = new Promise((resolve, reject) => {
+            resolveLoad = resolve;
+            rejectLoad = reject;
+        });
+        const pending = { abortController, scene, promise: null };
+        pending.promise = this.#completeLoad(key, cx, cy, pending, loadResult);
+        this.#pendingLoads.set(key, pending);
+        previous?.abortController.abort();
         try {
-            const chunkData = await loadPromise;
+            resolveLoad(this.#loader(cx, cy, { signal: abortController.signal, changes: this.getChanges(cx, cy) }));
+        } catch (err) {
+            rejectLoad(err);
+        }
+        return pending.promise;
+    }
+
+    async #completeLoad(key, cx, cy, pending, loadResult) {
+        const { abortController, scene } = pending;
+        try {
+            const chunkData = await loadResult;
             if (abortController.signal.aborted) return null;
 
             const entities = Array.isArray(chunkData?.entities) ? chunkData.entities : [];
@@ -177,7 +199,7 @@ export class ChunkManager {
             console.error(`Failed to load chunk ${key}:`, err);
             return null;
         } finally {
-            this.#pendingLoads.delete(key);
+            if (this.#pendingLoads.get(key) === pending) this.#pendingLoads.delete(key);
         }
     }
 
