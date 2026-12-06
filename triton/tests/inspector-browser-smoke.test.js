@@ -191,5 +191,50 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     await page.evaluate(() => document.querySelector('iframe[title="Game View"]').contentWindow.console.warn('playback smoke warning'));
     await page.getByText("playback smoke warning", { exact: true }).waitFor();
     await page.getByTitle("Stop", { exact: true }).click();
+    await page.getByText("Scene View", { exact: true }).click();
+    const hierarchy = page.locator("[data-hierarchy-panel]");
+    const placeTavern = async () => {
+        await hierarchy.getByTitle("Add GameObject").click();
+        await page.getByRole("menuitem", { name: "Place Tavern Template" }).click();
+    };
+    await placeTavern();
+    await hierarchy.getByText("Tavern", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Undo scene edit" }).click();
+    await hierarchy.getByText("Tavern", { exact: true }).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Redo scene edit" }).click();
+    await hierarchy.getByText("Tavern", { exact: true }).waitFor();
+    await hierarchy.getByText("Tavern", { exact: true }).click();
+    await page.keyboard.press("F2");
+    await hierarchy.locator('input[type="text"]:not([placeholder])').fill("Foxglove Tavern");
+    await page.keyboard.press("Enter");
+    await placeTavern();
+    await hierarchy.getByText("Tavern", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Save scene" }).click();
+    await page.waitForFunction(() => window.__files["scenes/main.scene"].entities.filter(e => e.templateSource === "triton:tavern@1").length === 2);
+    const taverns = await page.evaluate(() => window.__files["scenes/main.scene"].entities.filter(e => e.templateSource === "triton:tavern@1"));
+    assert.deepEqual(taverns.map(node => node.name), ["Foxglove Tavern", "Tavern"]);
+    const entityIds = taverns.flatMap(node => [node.id, ...node.children.map(child => child.id)]);
+    assert.equal(new Set(entityIds).size, entityIds.length);
+    for (const tavern of taverns) {
+        assert.deepEqual(tavern.children.map(node => node.name), ["Door Arrival", "Exit Door", "Counter", "Hearth", "Common Table"]);
+        const entry = tavern.children[0];
+        assert.equal(entry.components[0].props.spawnId, entry.id);
+        assert.equal(tavern.children[1].components.find(c => c.type === "SceneTransition").props.targetScene, "");
+    }
+    await page.reload();
+    await page.getByText("neptune-inspector-smoke", { exact: true }).click();
+    await page.getByText("Edit", { exact: true }).click();
+    await page.waitForFunction(() => window.__nativeCalls.some(call => call.command === "scan_project"));
+    await page.getByText("Project", { exact: true }).click();
+    await page.getByRole("treeitem", { name: "scenes, folder" }).click();
+    await page.getByRole("gridcell", { name: "main.scene" }).dblclick();
+    await hierarchy.getByText("Foxglove Tavern", { exact: true }).waitFor();
+    await page.getByText("Game View", { exact: true }).click();
+    await page.waitForFunction(({ id, entryId }) => {
+        const scene = document.querySelector('iframe[title="Game View"]')?.contentWindow?.game?.scene;
+        const tavern = scene?.children?.find(entity => entity.id === id);
+        return tavern?.name === "Foxglove Tavern" && tavern.children.some(child => child.id === entryId &&
+            child.components.some(component => component.constructor.name === "SpawnPoint" && component.properties.spawnId === entryId));
+    }, { id: taverns[0].id, entryId: taverns[0].children[0].id });
     assert.deepEqual(errors, [], `unexpected browser errors: ${errors.join("; ")}`);
 });

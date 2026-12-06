@@ -846,8 +846,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
         const newBinding: Record<string, EntityData> = {};
         newSelection.forEach(sid => {
-            if (entityDataCache[sid]) {
-                newBinding[sid] = entityDataCache[sid];
+            // Branch placement publishes to the canonical cache before React renders the new hierarchy.
+            if (entityDataCacheRef.current[sid]) {
+                newBinding[sid] = entityDataCacheRef.current[sid];
             }
         });
         setSelectedEntitiesData(newBinding);

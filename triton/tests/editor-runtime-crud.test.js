@@ -252,3 +252,16 @@ test('canonical component add/remove commands preserve IDs, save/reopen data, an
     assert.deepEqual(JSON.parse(JSON.stringify(persisted.props.size)), { x: 0.75, y: 1.25 });
     assert.equal(reopened.schemaVersion, 1);
 });
+
+test('duplicating an editor-created SpawnPoint gives the copy a distinct default arrival ID', () => {
+    Runner.openScene({ type: 'scene', version: '1.0.0', schemaVersion: 1, entities: [{
+        id: 'arrival', name: 'Arrival', type: 'spawn-point',
+        components: [{ id: 'arrival-spawn', type: 'SpawnPoint', props: { spawnId: 'arrival', facing: 'left' } }],
+        children: []
+    }] }, 'scenes/main.scene');
+    const copy = Runner.duplicateEntity('arrival');
+    assert.ok(copy);
+    assert.equal(copy.components[0].props.spawnId, copy.id);
+    assert.equal(copy.components[0].props.facing, 'left');
+    assert.equal(Runner.getEntityBranch('arrival').components[0].props.spawnId, 'arrival');
+});

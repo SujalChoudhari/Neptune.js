@@ -1,4 +1,5 @@
 import { validateAuthoredUI } from "../../../src/ui/authoredUi.js"
+import { createTavernTemplate } from "./tavernTemplate.ts"
 
 export const PROJECT_SCHEMA_VERSION = 1
 export const PROJECT_DATA_VERSION = "1.0.0"
@@ -247,6 +248,10 @@ const cloneEntityWithFreshIds = (source: EntityRecord, entityIds: Set<string>, c
             if (!isRecord(component)) return component
             const duplicateComponent = clone(component)
             duplicateComponent.id = createStableId("component", componentIds)
+            if (typeof duplicateComponent.type === "string" && duplicateComponent.type.toLowerCase() === "spawnpoint"
+                && isRecord(duplicateComponent.props) && duplicateComponent.props.spawnId === source.id) {
+                duplicateComponent.props.spawnId = duplicate.id
+            }
             return duplicateComponent
         })
     }
@@ -490,6 +495,13 @@ export class EditorGameRunner {
             if (match) return clone(match.entity)
         }
         return null
+    }
+
+    /** Prepare an independent, editable instance from the built-in tavern starter. */
+    static createTavernTemplateBranch() {
+        if (!this.currentScene) return null
+        const { entityIds, componentIds } = collectSceneIds(this.currentScene)
+        return createTavernTemplate(() => createStableId("entity", entityIds), () => createStableId("component", componentIds))
     }
 
     /** Insert a detached branch at a validated parent/index using stable IDs. */

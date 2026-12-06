@@ -23,6 +23,7 @@ export const HierarchyPanel = (_props: IDockviewPanelProps) => {
         setEntityExpansion,
         moveEntities,
         addEntityToHierarchy,
+        addEntityBranchToHierarchy,
         setEntityActiveInHierarchy,
         setEntityLocked,
         renameEntityInHierarchy,
@@ -100,6 +101,15 @@ export const HierarchyPanel = (_props: IDockviewPanelProps) => {
             active: true, locked: false, expanded: false
         }, entityComponents);
         if (!created) return
+    }
+
+    const placeTavernTemplate = () => {
+        const branch = EditorGameRunner.createTavernTemplateBranch()
+        if (branch && addEntityBranchToHierarchy(branch, 'root')) {
+            setSearchQuery('')
+            setEntityExpansion([branch.id], true)
+            selectEntity(branch.id, false)
+        }
     }
 
     // Simple search filtering
@@ -322,6 +332,7 @@ export const HierarchyPanel = (_props: IDockviewPanelProps) => {
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 onAddEntity={(type) => addEntity('root', type === 'scene-transition' ? 'Scene Transition' : type === 'enemy' ? 'Enemy' : type === 'quest' ? 'Quest' : type === 'dialogue' ? 'Dialogue' : type === 'entity' ? 'New Entity' : type === 'spawn-point' ? 'Spawn Point' : type === 'trigger-area' ? 'Trigger Area' : type === 'hitbox' ? 'Hitbox' : type === 'hurtbox' ? 'Hurtbox' : `New ${type}`, type)}
+                onPlaceTavern={currentScenePath ? placeTavernTemplate : undefined}
                 onExpandAll={handleExpandAll}
                 onCollapseAll={handleCollapseAll}
             />

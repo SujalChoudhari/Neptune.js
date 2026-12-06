@@ -7,6 +7,7 @@ interface HierarchyToolbarProps {
     searchQuery: string
     onSearchChange: (query: string) => void
     onAddEntity: (type: EntityType) => void
+    onPlaceTavern?: () => void
     onExpandAll: () => void
     onCollapseAll: () => void
 }
@@ -15,6 +16,7 @@ export const HierarchyToolbar = ({
     searchQuery,
     onSearchChange,
     onAddEntity,
+    onPlaceTavern,
     onExpandAll,
     onCollapseAll
 }: HierarchyToolbarProps) => {
@@ -57,6 +59,7 @@ export const HierarchyToolbar = ({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-[160px] bg-popover border-border">
                         <DropdownMenuItem className="text-xs" onClick={() => onAddEntity('entity')}>Create Entity</DropdownMenuItem>
+                        <DropdownMenuItem className="text-xs" disabled={!onPlaceTavern} onSelect={onPlaceTavern}>Place Tavern Template</DropdownMenuItem>
                         <DropdownMenuItem className="text-xs" onClick={() => onAddEntity('dialogue')}>Create Dialogue</DropdownMenuItem>
                         <DropdownMenuItem className="text-xs" onClick={() => onAddEntity('quest')}>Create Quest</DropdownMenuItem>
                         <DropdownMenuItem className="text-xs" onClick={() => onAddEntity('enemy')}>Create Enemy</DropdownMenuItem>

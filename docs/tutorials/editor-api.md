@@ -59,3 +59,9 @@ npm run build:project-module -- examples/my-project scripts/player.ts scripts/pl
 The first argument is your project folder. Both script paths are relative to it; create the output folder before building. The entry exports `create(context)` just like a JavaScript behaviour. The build strips TypeScript syntax and bundles local relative imports into one browser JavaScript module; it does not run a type checker or resolve package imports. Use `context.engine` for the engine API.
 
 In the scene, set `ProjectBehaviour.module` to `scripts/player.js`, not `scripts/player.ts`. Rebuild after editing the source, then Stop and Play to load the result. A failed compile or missing named `create` export reports an error and leaves the previous bundle in place. Automatic builds in Triton and standalone export integration are separate work.
+
+### Place a tavern starter
+
+Open an editable scene. In the Hierarchy, open **Add GameObject** and choose **Place Tavern Template**. It places an original blockout with an arrival marker, an unlinked exit, and named Counter, Hearth, and Common Table entities. A placement is one scene edit, so Undo removes the whole branch and Redo brings it back.
+
+Each placement has its own entity, component, and arrival IDs. Rename or edit the instance with the normal hierarchy and Inspector, then save and reopen the scene. The saved branch records `triton:tavern@1` as its source. This is an independent copy; it does not synchronize with other placements or a shared asset. The activity markers are named building blocks, not prewired NPC schedules. The exit has no destination and uses explicit interaction. Linking and testing doors and schedules is a separate authoring step.
