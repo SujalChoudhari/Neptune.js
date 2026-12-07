@@ -11,12 +11,36 @@ const scene = {
     type: "scene", version: "1.0.0", schemaVersion: 1, id: "browser-smoke-scene", name: "Browser Smoke Scene",
     entities: [
         { id: "player", name: "Player", active: true, transform: { pos: { x: 4, y: 8 }, rot: 0, scale: { x: 1, y: 1 } }, components: [
-            { type: "Shape", props: { geometry: 1, param: { width: 1, height: 1, thickness: 0.02, fill: true, color: { r: 72, g: 168, b: 255, a: 1 } } } }
+            { type: "Shape", props: { geometry: 1, param: { width: 1, height: 1, thickness: 0.02, fill: true, color: { r: 72, g: 168, b: 255, a: 1 } } } },
+            { type: "ProjectBehaviour", props: { module: "scripts/walker.js" } }
         ] },
         { id: "companion", name: "Companion", active: true, components: [] }
     ]
 };
 const project = { type: "project", version: "1.0.0", schemaVersion: 1, name: "Inspector Smoke", mainScene: "scenes/main.scene", scenes: [] };
+
+const annex = {
+    type: "scene", schemaVersion: 1, id: "annex", name: "Annex",
+    entities: [
+        { id: "annex-entry", transform: { pos: { x: 3, y: 3 } }, components: [
+            { type: "SpawnPoint", props: { spawnId: "annex-entry", facing: "right" } }
+        ] },
+        { id: "annex-return", transform: { pos: { x: 4, y: 3 } }, components: [
+            { type: "TriggerCollider", props: { width: 0.5, height: 1, offsetY: -0.5 } },
+            { type: "SceneTransition", props: { targetScene: "scenes/main.scene", spawnPoint: "foxglove-door", trigger: "enter" } }
+        ] }
+    ]
+};
+
+const walker = `export function create({ entity, engine }) {
+    const { Nereid, KeyboardInput: input } = engine;
+    const mover = new Nereid.TopDownController({ speed: 3 });
+    entity.AddComponent(mover);
+    const pressed = key => Number(input.IsKeyDown(key));
+    return { update(dt) {
+        mover.move({ x: pressed(39) - pressed(37), y: pressed(40) - pressed(38) }, dt);
+    } };
+}`;
 
 test("editor scene edits persist and Game View playback and diagnostics use the live runtime", async t => {
     const probe = createServer();
@@ -39,17 +63,19 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     const browser = await chromium.launch({ headless: true });
     t.after(() => browser.close());
     const context = await browser.newContext();
-    await context.addInitScript(({ initialScene, initialProject }) => {
+    await context.addInitScript(({ initialScene, initialProject, initialAnnex, movementModule }) => {
         window.__files = JSON.parse(localStorage.getItem("inspector_smoke_files") || "null") ||
-            { "scenes/main.scene": structuredClone(initialScene), "project.npt": structuredClone(initialProject) };
+            { "scenes/main.scene": structuredClone(initialScene), "project.npt": structuredClone(initialProject),
+                "scenes/annex.scene": structuredClone(initialAnnex), "scripts/walker.js": movementModule };
         window.__nativeCalls = [];
         window.__TAURI_INTERNALS__ = { metadata: { currentWindow: { label: "main" } }, transformCallback: () => 1, invoke: async (command, args = {}) => {
             window.__nativeCalls.push({ command, args });
             if (command === "open_existing_project") return true;
             if (command === "scan_project") return {
                 root: { id: "root", parentId: null, name: "Inspector Smoke", type: "folder", children: ["scene-folder"] },
-                "scene-folder": { id: "scene-folder", parentId: "root", name: "scenes", type: "folder", children: ["scene"] },
-                scene: { id: "scene", parentId: "scene-folder", name: "main.scene", type: "scene", children: [] }
+                "scene-folder": { id: "scene-folder", parentId: "root", name: "scenes", type: "folder", children: ["scenes/main.scene", "scenes/annex.scene"] },
+                "scenes/main.scene": { id: "scenes/main.scene", parentId: "scene-folder", name: "main.scene", type: "scene", children: [] },
+                "scenes/annex.scene": { id: "scenes/annex.scene", parentId: "scene-folder", name: "annex.scene", type: "scene", children: [] }
             };
             if (command === "read_project") return JSON.stringify(window.__files["project.npt"]);
             if (command === "read_scene") return JSON.stringify(window.__files[args.path]);
@@ -59,11 +85,14 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
                 return true;
             }
             if (command === "write_project" || command === "sync_neptune_lib") return true;
-            if (command === "read_file") return window.__files[args.path] ?? null;
+            if (command === "read_file") {
+                const content = window.__files[args.path];
+                return content && typeof content === "object" ? JSON.stringify(content) : content ?? null;
+            }
             if (command === "write_file") { window.__files[args.path] = args.content; return true; }
             return null;
         }};
-    }, { initialScene: scene, initialProject: project });
+    }, { initialScene: scene, initialProject: project, initialAnnex: annex, movementModule: walker });
     const page = await context.newPage();
     // Cold dependency optimization on Windows can exceed Playwright's 30s navigation default.
     page.setDefaultNavigationTimeout(120_000);
@@ -74,8 +103,7 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
         { name: "Inspector Smoke", path: "/tmp/neptune-inspector-smoke", lastOpened: Date.now() }
     ])));
     await page.reload();
-    await page.getByText("Inspector Smoke", { exact: true }).click();
-    await page.getByText("Edit", { exact: true }).click();
+    await page.getByText("Inspector Smoke", { exact: true }).dblclick();
     await page.waitForFunction(() => window.__nativeCalls.some(call => call.command === "scan_project"));
     await page.getByText("Project", { exact: true }).click();
     await page.getByRole("treeitem", { name: "scenes, folder" }).click();
@@ -142,8 +170,7 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     assert.notEqual(saved.entities[1].id, saved.entities[0].id);
     assert.equal(saved.entities[1].name, "Hero");
     await page.reload();
-    await page.getByText("neptune-inspector-smoke", { exact: true }).click();
-    await page.getByText("Edit", { exact: true }).click();
+    await page.getByText("neptune-inspector-smoke", { exact: true }).dblclick();
     await page.waitForFunction(() => window.__nativeCalls.some(call => call.command === "scan_project"));
     await page.getByText("Project", { exact: true }).click();
     await page.getByRole("treeitem", { name: "scenes, folder" }).click();
@@ -222,8 +249,7 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
         assert.equal(tavern.children[1].components.find(c => c.type === "SceneTransition").props.targetScene, "");
     }
     await page.reload();
-    await page.getByText("neptune-inspector-smoke", { exact: true }).click();
-    await page.getByText("Edit", { exact: true }).click();
+    await page.getByText("neptune-inspector-smoke", { exact: true }).dblclick();
     await page.waitForFunction(() => window.__nativeCalls.some(call => call.command === "scan_project"));
     await page.getByText("Project", { exact: true }).click();
     await page.getByRole("treeitem", { name: "scenes, folder" }).click();
@@ -236,5 +262,73 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
         return tavern?.name === "Foxglove Tavern" && tavern.children.some(child => child.id === entryId &&
             child.components.some(component => component.constructor.name === "SpawnPoint" && component.properties.spawnId === entryId));
     }, { id: taverns[0].id, entryId: taverns[0].children[0].id });
+    // Author the return link with the Inspector, relocate its parent, and reopen
+    // from written scene data before walking the two links in Game View.
+    await page.getByText("Scene View", { exact: true }).click();
+    await hierarchy.getByText("Foxglove Tavern", { exact: true }).click();
+    const tavernPosition = page.getByText("Position", { exact: true }).locator("xpath=..").locator('input[type="number"]');
+    await tavernPosition.first().fill("8");
+    await tavernPosition.nth(1).fill("4");
+    const foxgloveRow = hierarchy.getByText("Foxglove Tavern", { exact: true }).locator("xpath=ancestor::div[@draggable]");
+    const expand = foxgloveRow.locator(".lucide-chevron-right");
+    if (!(await expand.evaluate(element => element.classList.contains("rotate-90")))) {
+        await expand.click();
+    }
+    const tavernChild = label => hierarchy.getByText(label, { exact: true }).first();
+    await tavernChild("Door Arrival").click();
+    await page.getByRole("group", { name: "spawnId", exact: true }).locator("input").fill("foxglove-door");
+    await tavernChild("Exit Door").click();
+    await page.getByPlaceholder("Project-relative .scene path").fill("scenes/annex.scene");
+    await page.getByRole("group", { name: "spawnPoint", exact: true }).locator("input").fill("annex-entry");
+    await page.getByRole("button", { name: "Save scene" }).click();
+    await page.waitForFunction(id => {
+        const room = window.__files["scenes/main.scene"].entities.find(entity => entity.id === id);
+        const link = room.children[1].components.find(component => component.type === "SceneTransition").props;
+        return room.transform.pos.x === 8
+            && room.children[0].components[0].props.spawnId === "foxglove-door"
+            && link.targetScene === "scenes/annex.scene" && link.spawnPoint === "annex-entry";
+    }, taverns[0].id);
+    await page.reload();
+    await page.getByText("neptune-inspector-smoke", { exact: true }).dblclick();
+    await page.waitForFunction(() => window.__nativeCalls.some(call => call.command === "scan_project"));
+    await page.getByText("Project", { exact: true }).click();
+    await page.getByRole("treeitem", { name: "scenes, folder" }).click();
+    await page.getByRole("gridcell", { name: "main.scene" }).dblclick();
+    await page.getByText("Game View", { exact: true }).click();
+    await page.getByTitle("Play", { exact: true }).click();
+    const canvas = page.frameLocator('iframe[title="Game View"]').locator("#neptune-canvas");
+    await canvas.click({ position: { x: 10, y: 10 } });
+    const until = async (key, goal) => {
+        await page.keyboard.down(key);
+        try {
+            await page.waitForFunction(({ axis, min, sceneId }) => {
+                const current = document.querySelector('iframe[title="Game View"]')?.contentWindow?.game?.scene;
+                if (sceneId) return current?.id === sceneId;
+                const transform = current?.children?.find(entity => entity.id === "player")
+                    ?.components?.find(component => component.constructor.name === "Transform");
+                return transform?.position[axis] >= min;
+            }, goal, { timeout: 12_000 });
+        } finally {
+            await page.keyboard.up(key);
+        }
+    };
+    await until("ArrowRight", { axis: "x", min: 8 });
+    await until("ArrowDown", { sceneId: "annex" });
+    await until("ArrowRight", { sceneId: scene.id });
+    const arrived = await page.evaluate(() => {
+        const current = document.querySelector('iframe[title="Game View"]').contentWindow.game.scene;
+        const transform = current.children.find(entity => entity.id === "player")
+            .components.find(component => component.constructor.name === "Transform");
+        return { x: transform.position.x, y: transform.position.y, rotation: transform.rotation };
+    });
+    assert.ok(Math.abs(arrived.x - 8) < 0.3, JSON.stringify(arrived));
+    assert.equal(arrived.y, 5.75);
+    assert.equal(arrived.rotation, -Math.PI / 2);
+    assert.deepEqual(
+        await page.evaluate(() => window.__nativeCalls.filter(call =>
+            call.command === "read_file" && call.args.path.endsWith(".scene")).map(call => call.args.path)),
+        ["scenes/annex.scene", "scenes/main.scene"]
+    );
+    await page.getByTitle("Stop", { exact: true }).click();
     assert.deepEqual(errors, [], `unexpected browser errors: ${errors.join("; ")}`);
 });

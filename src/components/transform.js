@@ -118,3 +118,20 @@ export class Transform extends Component {
         this._properties.scale.y *= scale.y;
     }
 }
+
+/** Compose an authored entity origin in scene units, without changing its local Transform. */
+export function getEntityWorldPosition(entity) {
+    const position = entity?.GetComponent?.(Transform)?.position;
+    if (!position) return null;
+    let x = position.x, y = position.y;
+    for (let parent = entity.parent; parent; parent = parent.parent) {
+        const transform = parent.GetComponent?.(Transform);
+        if (!transform) continue;
+        const scaledX = x * transform.scale.x;
+        const scaledY = y * transform.scale.y;
+        const cos = Math.cos(transform.rotation), sin = Math.sin(transform.rotation);
+        x = transform.position.x + cos * scaledX - sin * scaledY;
+        y = transform.position.y + sin * scaledX + cos * scaledY;
+    }
+    return new Vector2(x, y);
+}

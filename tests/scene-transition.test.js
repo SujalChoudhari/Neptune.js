@@ -12,6 +12,7 @@ import { Transform } from "../src/components/transform.js";
 import { Vector2 } from "../src/math/vec2.js";
 import { CollisionSystem } from "../src/nereid/collisionSystem.js";
 import { TriggerCollider } from "../src/nereid/collider.js";
+import { TopDownController } from "../src/nereid/topDownController.js";
 
 for (const [name, component] of [
     ["Transform", Transform],
@@ -32,13 +33,14 @@ function jsonResponse(data, status = 200) {
     return { ok: status >= 200 && status < 300, status, json: async () => data };
 }
 
-async function enterSceneAtSpawn(facing) {
+async function enterSceneAtSpawn(facing, parentTransform) {
     globalThis.fetch = async path => {
         assert.equal(path, "levels/destination.scene");
         return jsonResponse({
             name: "Destination",
             entities: [{
                 name: "Arrival Container",
+                transform: parentTransform,
                 children: [{
                     name: "Castle Spawn",
                     transform: { position: { x: 18, y: -6 } },
@@ -91,6 +93,72 @@ for (const [facing, rotation] of Object.entries({ right: 0, down: Math.PI / 2, l
         assert.equal(actor.GetComponent(Transform).rotation, rotation);
     });
 }
+
+test("nested arrivals use the authored parent transform in scene world units", async () => {
+    const { actor } = await enterSceneAtSpawn("up", {
+        position: { x: 20, y: 30 }, rotation: Math.PI / 2, scale: { x: 2, y: 3 }
+    });
+    const { position, rotation } = actor.GetComponent(Transform);
+    assert.ok(Math.abs(position.x - 38) < 1e-9);
+    assert.ok(Math.abs(position.y - 66) < 1e-9);
+    assert.equal(rotation, -Math.PI / 2, "facing is a world-space compass direction");
+});
+
+test("walking into an authored nested door transfers the actor and returning reuses the original scene", async () => {
+    const at = (x, y) => ({ position: { x, y } });
+    const entry = (id, x, y) => ({
+        transform: at(x, y),
+        components: [{ type: "SpawnPoint", props: { spawnId: id } }]
+    });
+    const exit = (targetScene, spawnPoint, x = 2) => ({
+        transform: at(x, 0),
+        components: [
+            { type: "TriggerCollider", props: { width: 0.2, height: 1, offsetY: -0.5 } },
+            { type: "SceneTransition", props: { targetScene, spawnPoint, trigger: "enter" } }
+        ]
+    });
+    const room = (id, x, destination, otherSpawn) => ({
+        id, name: id, entities: [{
+            transform: at(x, 5), children: [
+                entry(id + "-entry", 0, 0),
+                exit(destination, otherSpawn)
+            ]
+        }]
+    });
+    const townData = room("town", 10, "rooms/tavern.scene", "tavern-entry");
+    const tavernData = room("tavern", 20, "rooms/town.scene", "town-entry");
+    const fetched = [];
+    globalThis.fetch = async path => {
+        fetched.push(path);
+        return jsonResponse(path === "rooms/tavern.scene" ? tavernData : townData);
+    };
+    const town = SceneLoader.parse(townData);
+    const player = new Entity("Player");
+    const transform = new Transform(new Vector2(10, 5));
+    const mover = new TopDownController({ speed: 4 });
+    player.AddComponent(transform);
+    player.AddComponent(mover);
+    town.AddChild(player);
+    town.coinTaken = true;
+    SceneManager.LoadScene(town.id);
+
+    mover.move({ x: 1, y: 0 }, 1);
+    const townDoor = town.children[0].children[1].GetComponent(SceneTransition);
+    assert.equal(await townDoor.lastActivation, true);
+    const tavern = SceneManager.GetActiveScene();
+    assert.equal(tavern.id, "tavern");
+    assert.equal(player.parent, tavern);
+    assert.deepEqual(transform.position, new Vector2(20, 5));
+    mover.move({ x: 1, y: 0 }, 1);
+    const tavernDoor = tavern.children[0].children[1].GetComponent(SceneTransition);
+    assert.equal(await tavernDoor.lastActivation, true);
+    assert.equal(SceneManager.GetActiveScene(), town);
+    assert.equal(town.coinTaken, true);
+    assert.equal(player.parent, town);
+    assert.deepEqual(transform.position, new Vector2(10, 5));
+    assert.deepEqual(SceneManager.GetScenes(), [town, tavern]);
+    assert.deepEqual(fetched, ["rooms/tavern.scene", "rooms/town.scene"]);
+});
 
 test("interact transitions require explicit activation and deduplicate concurrent loads", async () => {
     let resolveResponse;

@@ -10,7 +10,12 @@ test('expedition: ordinary input recovers the three guarded seals, defeats the K
   const scene = JSON.parse(await readFile(new URL('../examples/emberfall/scenes/expedition.scene', import.meta.url), 'utf8'));
   const obstacles = scene.entities.flatMap(e => { const c = e.components.find(c => c.type === 'BoxCollider'); return c ? [{ ...e.transform.position, ...c.props }] : []; });
   const server = await createPreviewServer(fileURLToPath(new URL('../', import.meta.url))); server.listen(0, '127.0.0.1'); await once(server, 'listening');
-  const browser = await chromium.launch({ headless: true }); t.after(() => new Promise(resolve => server.close(resolve))); t.after(() => browser.close());
+  const browser = await chromium.launch({ headless: true });
+  t.after(async () => {
+    // Closing the preview first can wait on Chromium's open connections.
+    try { await browser.close(); }
+    finally { await new Promise(resolve => server.close(resolve)); }
+  });
   const page = await browser.newPage({ viewport: { width: 1100, height: 740 } }); const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/examples/emberfall/adventure.html`); const start = Date.now();
   await page.getByRole('button', { name: 'Begin journey' }).click(); const hud = page.locator('#emberfall-hud'); await hud.waitFor();
