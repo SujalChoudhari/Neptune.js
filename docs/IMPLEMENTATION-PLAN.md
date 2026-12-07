@@ -647,3 +647,10 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 - **Evidence:** With two placements, the browser editor removed and restored the whole branch with Undo/Redo, renamed one copy, saved through the stubbed native command, reopened, and loaded the saved arrival component in Game View. The canonical test reproduces and fixes copies of default spawn markers inheriting the original arrival ID. New branch selection now reads the already-updated authored cache, so its Inspector can open without a second click.
 - **Remaining:** Native Windows save/reopen, linked asset reimport/override propagation, runtime door connections and NPC schedule integration are not covered by this increment. Verify nested arrival placement before treating the tavern as a functional destination.
 - **Next substantive slice:** Connect the tavern arrival/exit to a second scene and verify ordinary traversal with the relocated tavern, without custom gameplay code for this wiring.
+
+### WORLD-02: Cancel an explicitly unloaded chunk while it is loading
+- **Claim (2026-12-07 afternoon):** Verify that explicit unload cancels only the requested coordinate, without disturbing a subsequent request or attaching the old spawn.
+- **Exact File Ownership:** `src/thalassa/chunkManager.js`, `tests/world-chunks-portals.test.mjs`, this claim record.
+- **Regression:** Before the fix, explicit unload returned false while a request was in flight. The request could still attach its entities after the caller tried to unload it.
+- **Focused proof:** Explicit unload now aborts that request. A late result cannot attach its spawn or disturb a replacement request; another coordinate still finishes normally. Eight chunk/portal tests passed.
+- **Night handoff:** The new tavern's nested marker still needs a translated-parent regression and round-trip door traversal after save/reopen. No tavern or scene transition code changed in this pass.

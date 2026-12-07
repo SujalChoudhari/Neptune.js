@@ -203,10 +203,18 @@ export class ChunkManager {
         }
     }
 
+    /** Remove the loaded chunk or cancel its pending load. */
     unloadChunk(cx, cy) {
         const key = ChunkManager.getChunkKey(cx, cy);
+        const pending = this.#pendingLoads.get(key);
         const chunk = this.#loadedChunks.get(key);
-        if (!chunk) return false;
+        if (pending) {
+            // Remove the old request before notifying the loader: an abort handler
+            // can synchronously start a fresh request for the same coordinate.
+            this.#pendingLoads.delete(key);
+            pending.abortController.abort();
+        }
+        if (!chunk) return Boolean(pending);
 
         for (const entity of chunk.entities) {
             if (entity && typeof entity.destroy === "function" && !entity._destroyed) {

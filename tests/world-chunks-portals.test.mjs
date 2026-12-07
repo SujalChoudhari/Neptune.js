@@ -217,3 +217,32 @@ test('WORLD-02: a newer scene request cancels the pending load at the same coord
     assert.equal(oldScene.children.length, 0);
     assert.equal(newScene.children.length, 1);
 });
+
+test('WORLD-02: explicit unload cancels an in-flight chunk without blocking reentry', async t => {
+    const manager = new ChunkManager({ loadRadius: 0 });
+    t.after(() => manager.dispose());
+    const scene = new Entity('Scene');
+    const requests = [];
+    manager.setLoader((cx, cy, { signal }) => new Promise(resolve => {
+        requests.push({ signal, finish: name => resolve({ entities: [new Entity(name)] }) });
+    }));
+
+    const obsolete = manager.loadChunk(0, 0, scene);
+    const neighbor = manager.loadChunk(1, 0, scene);
+    assert.equal(manager.unloadChunk(0, 0), true);
+    assert.equal(requests[0].signal.aborted, true);
+    assert.equal(requests[1].signal.aborted, false);
+    assert.equal(manager.unloadChunk(0, 0), false);
+
+    const replacement = manager.loadChunk(0, 0, scene);
+    requests[0].finish('Obsolete');
+    assert.equal(await obsolete, null);
+    assert.equal(scene.children.length, 0);
+    const follower = manager.loadChunk(0, 0, scene);
+    assert.equal(requests.length, 3);
+    requests[1].finish('Neighbor');
+    requests[2].finish('Replacement');
+    const [, refreshed, shared] = await Promise.all([neighbor, replacement, follower]);
+    assert.equal(refreshed, shared);
+    assert.deepEqual(scene.children.map(entity => entity.name).sort(), ['Neighbor', 'Replacement']);
+});
