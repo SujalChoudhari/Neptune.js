@@ -1,6 +1,8 @@
 # Neptune.js
 
-> 🌟 **v3.4.0 Release Showcase**: [🎮 Play Live Demo](https://neptune.sujal.xyz/demo.html) | [📖 Systems Showcase Tutorial](https://neptune.sujal.xyz/tutorial-08-Showcase%20Demo.html) | [📦 GitHub Release 3.4.0](https://github.com/SujalChoudhari/Neptune.js/releases/tag/3.4.0)
+**[Play Emberfall](https://neptune.sujal.xyz/emberfall/adventure.html) · [Read the Docs](https://neptune.sujal.xyz/tutorial-00-Getting%20Started.html)**
+
+In Emberfall Expedition, carry the last spark through Briar Hollow, recover three guarded seals, and face the Keeper. Use WASD to move, J to strike, Space to dodge, and E to interact.
 
 A modular JavaScript **2D game engine** with an entity-component architecture and a separate visual editor, **Triton**. Games run in the browser using Canvas 2D; Triton uses React, TypeScript, and Tauri for desktop authoring. MIT licensed.
 
@@ -138,7 +140,7 @@ The proof content is one village and adjacent dungeon, 10-20 NPCs, three enemy a
 
 ## Tutorials
 
-- [Interactive Systems Showcase Tutorial](https://neptune.sujal.xyz/tutorial-08-Showcase%20Demo.html) and [Playable Showcase Demo](https://neptune.sujal.xyz/demo.html)
+- [Play Emberfall Expedition](https://neptune.sujal.xyz/emberfall/adventure.html)
 - [First game](docs/tutorials/first-game.md)
 - [Action RPG sample](docs/tutorials/action-rpg.md)
 - [Runtime and lifecycle](docs/tutorials/runtime.md)

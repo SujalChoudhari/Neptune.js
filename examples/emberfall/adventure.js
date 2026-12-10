@@ -46,7 +46,7 @@ const playUiTone = (freq, duration = 0.08) => {
 const saveError = sessionStorage.getItem(`${prefix}.save-error`);
 if (saveError) {
   const intro = document.querySelector('.intro');
-  if (intro) intro.textContent = `Continue failed: ${saveError} Your save was kept; choose Begin journey to start over.`;
+  if (intro) intro.textContent = `Continue failed: ${saveError} Your save was kept; choose New Game to start over.`;
   sessionStorage.removeItem(`${prefix}.save-error`);
 }
 

@@ -29,13 +29,13 @@
 			"static_dir": ["./static"],
 			"menu": [
 				{
-					"title": "🎮 Live Demo",
-					"link": "demo.html",
+					"title": "Play Emberfall",
+					"link": "emberfall/adventure.html",
 					"target": "_self"
 				},
 				{
-					"title": "Showcase Tutorial",
-					"link": "tutorial-08-Showcase Demo.html",
+					"title": "Read the Docs",
+					"link": "tutorial-00-Getting%20Started.html",
 					"target": "_self"
 				},
 				{

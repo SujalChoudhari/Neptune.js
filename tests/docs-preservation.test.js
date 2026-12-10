@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { preserveAuthoredDocs } from "../scripts/preserve-authored-docs.js";
@@ -27,7 +27,7 @@ test("docs generation preserves authored tutorials in its replacement output", t
     assert.equal(readFileSync(join(generated, "tutorials", "first-game.md"), "utf8"), "# First game\n");
     assert.equal(readFileSync(join(generated, "performance-budgets.md"), "utf8"), "# Authored performance budgets\n");
     assert.equal(readFileSync(join(generated, "m12-acceptance.md"), "utf8"), "# Authored acceptance evidence\n");
-    assert.equal(readFileSync(join(generated, "demo.html"), "utf8"), "<!doctype html><html><body>Showcase Demo</body></html>\n");
-    assert.equal(readFileSync(join(generated, "showcase", "index.html"), "utf8"), "<!doctype html><html><body>Showcase App</body></html>\n");
+    assert.equal(existsSync(join(generated, "demo.html")), false);
+    assert.equal(existsSync(join(generated, "showcase")), false);
     assert.equal(readFileSync(join(generated, "index.html"), "utf8"), "fresh generated API\n");
 });

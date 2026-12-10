@@ -20,7 +20,7 @@ test('Emberfall adventure menu, settings, pause and validated world Continue rou
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
-  const newGame = page.getByRole('button', { name: 'Begin journey' });
+  const newGame = page.getByRole('button', { name: 'New Game' });
   const continueGame = page.getByRole('button', { name: 'Continue' });
   await newGame.waitFor();
   assert.equal(await continueGame.isDisabled(), true, 'Continue is unavailable without a save');
@@ -65,7 +65,7 @@ test('Continue reports a corrupted save and starts a fresh world only on explici
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByText(/Continue failed: Save slot 'slot-1' is corrupt JSON/).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('neptune.emberfall.adventure.slot-1')), '{broken');
-  await page.getByRole('button', { name: 'Begin journey' }).click();
+  await page.getByRole('button', { name: 'New Game' }).click();
   await page.locator('#emberfall-hud').waitFor();
   assert.equal(await page.locator('#emberfall-hud').getAttribute('data-area'), 'hollow');
   assert.deepEqual(errors, []);
@@ -77,7 +77,7 @@ test('ordinary controls complete the journey and restore the world and reward ex
   const page = await browser.newPage({ viewport: { width: 1100, height: 740 } });
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto(url); const started = Date.now();
-  await page.getByRole('button', { name: 'Begin journey' }).click();
+  await page.getByRole('button', { name: 'New Game' }).click();
   const hud = page.locator('#emberfall-hud'); await hud.waitFor();
   const move = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
   const snapshot = async () => { await page.keyboard.press('o'); await page.waitForTimeout(100); return page.evaluate(() => JSON.parse(localStorage.getItem('neptune.emberfall.adventure.slot-1')).state); };
@@ -115,7 +115,7 @@ test('ordinary controls complete the journey and restore the world and reward ex
 
 test('death and retry return to the lantern while keeping encounter progress', { timeout: 90_000 }, async t => {
   const { browser, url } = await fixture(t); const page = await browser.newPage({ viewport: { width: 1100, height: 740 } });
-  await page.goto(url); await page.getByRole('button', { name: 'Begin journey' }).click(); const hud = page.locator('#emberfall-hud'); await hud.waitFor();
+  await page.goto(url); await page.getByRole('button', { name: 'New Game' }).click(); const hud = page.locator('#emberfall-hud'); await hud.waitFor();
   await page.keyboard.down('d'); await page.waitForTimeout(1600); await page.keyboard.up('d');
   await page.getByText(/YOU FELL/, { exact: false }).waitFor({ timeout: 60000 });
   await page.keyboard.press('r'); await page.waitForFunction(() => document.querySelector('#emberfall-hud')?.getAttribute('data-health') === '125');
@@ -129,7 +129,7 @@ test('Emberfall shows the missing scene and HTTP status, then lets the player re
   const scene = '**/scenes/adventure.scene';
   await page.route(scene, route => route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' }));
   await page.goto(url);
-  const begin = page.getByRole('button', { name: 'Begin journey' });
+  const begin = page.getByRole('button', { name: 'New Game' });
   await begin.click();
   const intro = page.locator('.intro');
   await intro.filter({ hasText: 'The path could not be opened:' }).waitFor();

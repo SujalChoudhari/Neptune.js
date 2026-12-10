@@ -52,7 +52,7 @@ test('SHIP-01: exported Emberfall runs both routes from an independent static fo
     });
 
     await page.goto(origin + base + 'adventure.html?practice=1');
-    await page.getByRole('button', { name: 'Begin journey' }).click();
+    await page.getByRole('button', { name: 'New Game' }).click();
     await page.locator('#emberfall-hud').waitFor();
     await page.keyboard.down('d');
     await page.waitForTimeout(500);
@@ -68,7 +68,7 @@ test('SHIP-01: exported Emberfall runs both routes from an independent static fo
     assert.ok([...assets].some(asset => asset.startsWith('assets/') && asset.endsWith('.png')));
 
     await page.goto(origin + base + 'adventure.html');
-    await page.getByRole('button', { name: 'Begin journey' }).click();
+    await page.getByRole('button', { name: 'New Game' }).click();
     await page.locator('#emberfall-hud').waitFor();
     assert.ok(assets.has('scenes/expedition.scene'));
 

@@ -23,7 +23,7 @@ From the Neptune repository root, start the local server:
 npm run serve
 ```
 
-- **Main Adventure & Expedition**: Open http://127.0.0.1:8000/examples/emberfall/adventure.html. Choose **Begin journey** or **Continue**.
+- **Main Adventure & Expedition**: Open http://127.0.0.1:8000/examples/emberfall/adventure.html. Choose **New Game** or **Continue**.
 - **Tutorial & Practice Route**: Open http://127.0.0.1:8000/examples/emberfall/adventure.html?practice=1.
 - **Classic Ruins Starter**: Open http://127.0.0.1:8000/examples/emberfall/.
 

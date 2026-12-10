@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -43,20 +44,27 @@ try {
   // These developer guides are hand-authored and are not JSDoc tutorials.
   preserveAuthoredDocs(docsDirectory, temporaryDirectory);
 
-  // Ensure the interactive demo bundle is freshly compiled into docs/demo/
-  const esbuildBinary = join(projectRoot, "node_modules", ".bin", "esbuild");
-  const showcaseSource = join(projectRoot, "examples", "showcase", "showcase.js");
-  const showcaseTarget = join(temporaryDirectory, "showcase", "showcase.js");
-  if (existsSync(esbuildBinary) && existsSync(showcaseSource)) {
-    const bundleResult = spawnSync(
-      esbuildBinary,
-      [showcaseSource, "--bundle", "--format=esm", `--outfile=${showcaseTarget}`],
-      { cwd: projectRoot, stdio: "inherit" },
-    );
-    if (bundleResult.error || bundleResult.status !== 0) {
-      console.warn("Warning: failed to bundle showcase demo script", bundleResult.error || bundleResult.status);
-    }
+  // Publish the same standalone game that creators can export themselves.
+  // A failed export must not replace the previous documentation tree.
+  const exportResult = spawnSync(
+    process.execPath,
+    [join(projectRoot, "scripts", "export-emberfall.mjs"), join(temporaryDirectory, "emberfall")],
+    { cwd: projectRoot, stdio: "inherit" },
+  );
+  if (exportResult.error || exportResult.status !== 0) {
+    throw new Error("Unable to export Emberfall for the documentation site", { cause: exportResult.error });
   }
+  const redirect = (destination) => `<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Play Emberfall Expedition</title>
+<meta http-equiv="refresh" content="0; url=${destination}">
+<p><a href="${destination}">Play Emberfall Expedition</a></p></html>
+`;
+  for (const alias of ["demo.html", "tutorial-08-Showcase Demo.html"]) {
+    writeFileSync(join(temporaryDirectory, alias), redirect("./emberfall/adventure.html"));
+  }
+  const oldShowcase = join(temporaryDirectory, "showcase");
+  mkdirSync(oldShowcase);
+  writeFileSync(join(oldShowcase, "index.html"), redirect("../emberfall/adventure.html"));
 
   // Replace the old tree only after JSDoc has produced a complete result.
   rmSync(docsDirectory, { recursive: true, force: true });

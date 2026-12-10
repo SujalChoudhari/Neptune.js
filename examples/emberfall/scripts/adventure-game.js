@@ -506,7 +506,7 @@ export function create({ entity, engine, properties }) {
       if (!document.querySelector('#title')) {
         fallback = document.createElement('section');
         fallback.style.cssText = 'position:fixed;inset:0;z-index:100;text-align:center;padding:15vh 20px;background:#101b20ee;color:#f1e8d4;font:16px system-ui';
-        fallback.innerHTML = '<h1>EMBERFALL · THE FIRST EMBER</h1><p data-menu-message>Bring Mira’s spark to the heartstone.</p><button data-begin>Begin journey</button><button data-continue>Continue</button><button data-resume hidden>Resume</button><button data-save hidden>Save journey</button><button data-title hidden>Return to title</button><label>Music <input data-music type="range" min="0" max="1" step="0.05"></label><label>Effects <input data-sfx type="range" min="0" max="1" step="0.05"></label>';
+        fallback.innerHTML = '<h1>EMBERFALL · THE FIRST EMBER</h1><p data-menu-message>Bring Mira’s spark to the heartstone.</p><button data-begin>New Game</button><button data-continue>Continue</button><button data-resume hidden>Resume</button><button data-save hidden>Save journey</button><button data-title hidden>Return to title</button><label>Music <input data-music type="range" min="0" max="1" step="0.05"></label><label>Effects <input data-sfx type="range" min="0" max="1" step="0.05"></label>';
         document.body.append(fallback);
         world.paused = true;
         const getSettings = () => { try { return JSON.parse(localStorage.getItem('neptune.emberfall.adventure.settings') || '{}'); } catch { return {}; } };

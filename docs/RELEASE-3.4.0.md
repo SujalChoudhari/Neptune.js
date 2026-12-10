@@ -11,7 +11,7 @@
 
 Neptune.js v3.4.0 is a milestone release delivering eighteen major game runtime subsystems spanning local environmental cellular simulation, perception and utility AI, 24-hour schedules, dynamic A* pathfinding, continuous swept physics with knockback motors, RPG progression and equipment systems, branching story graphs, hierarchical audio buses, and robust versioned persistence.
 
-Alongside these architectural additions, this release introduces a comprehensive, unified **Interactive Systems Showcase Demo** available both as a standalone web application (`examples/showcase/`) and directly within the documentation site (`docs/demo.html`).
+The original release included a systems showcase. The current documentation site now links to [Emberfall Expedition](https://neptune.sujal.xyz/emberfall/adventure.html), a playable adventure using the engine.
 
 ---
 
@@ -61,15 +61,6 @@ Alongside these architectural additions, this release introduces a comprehensive
 
 ### 11. Versioned Save Engine (`SAVE-01`)
 - **`VersionedSaveEngine`**: Robust serialization pipeline with schema version headers, migration pipelines, and corrupt JSON diagnosis and repair.
-
----
-
-## Interactive Showcase Demo
-
-The interactive systems showcase can be run locally or viewed in documentation:
-- **Local Dev Server:** `npm run serve` -> `http://localhost:8000/examples/showcase/`
-- **Documentation Page:** `http://localhost:8000/docs/demo.html`
-- **Tutorial Guide:** `docs/tutorials/showcase-demo.md`
 
 ---
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { createPreviewServer } from '../scripts/serve.js';
@@ -9,11 +10,28 @@ import { createPreviewServer } from '../scripts/serve.js';
 test('expedition: ordinary input recovers the three guarded seals, defeats the Keeper and brings the ember home', { timeout: 360_000 }, async t => {
   const scene = JSON.parse(await readFile(new URL('../examples/emberfall/scenes/expedition.scene', import.meta.url), 'utf8'));
   const obstacles = scene.entities.flatMap(e => { const c = e.components.find(c => c.type === 'BoxCollider'); return c ? [{ ...e.transform.position, ...c.props }] : []; });
-  const server = await createPreviewServer(fileURLToPath(new URL('../', import.meta.url))); server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const publishedDocs = process.env.NEPTUNE_DOCS_OUTPUT;
+  const server = await createPreviewServer(publishedDocs ? resolve(publishedDocs) : fileURLToPath(new URL('../', import.meta.url))); server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const browser = await chromium.launch({ headless: true }); t.after(() => new Promise(resolve => server.close(resolve))); t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1100, height: 740 } }); const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`http://127.0.0.1:${server.address().port}/examples/emberfall/adventure.html`); const start = Date.now();
-  await page.getByRole('button', { name: 'Begin journey' }).click(); const hud = page.locator('#emberfall-hud'); await hud.waitFor();
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  if (publishedDocs) {
+    await page.goto(origin);
+    const play = page.getByRole('link', { name: 'Play Emberfall', exact: true }).first();
+    assert.match(await play.getAttribute('href'), /emberfall\/adventure\.html$/);
+    assert.match(await page.getByRole('link', { name: 'Read the Docs', exact: true }).first().getAttribute('href'), /tutorial-00-Getting(?:%20| )Started\.html$/);
+    assert.equal((await page.request.get(origin + '/tutorial-00-Getting%20Started.html')).status(), 200);
+    assert.equal((await page.request.get(origin + '/Scene.html')).status(), 200);
+    assert.equal((await page.request.get(origin + '/showcase/showcase.js')).status(), 404);
+    for (const old of ['/demo.html', '/showcase/index.html', '/tutorial-08-Showcase%20Demo.html']) {
+      await page.goto(origin + old);
+      await page.waitForURL('**/emberfall/adventure.html');
+    }
+  } else {
+    await page.goto(origin + '/examples/emberfall/adventure.html');
+  }
+  const start = Date.now();
+  await page.getByRole('button', { name: 'New Game' }).click(); const hud = page.locator('#emberfall-hud'); await hud.waitFor();
   const move = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
   const snapshot = async () => { await page.keyboard.press('o'); await page.waitForTimeout(100); return page.evaluate(() => JSON.parse(localStorage.getItem('neptune.emberfall.adventure.slot-1')).state); };
   const pos = async () => ({ x: Number(await hud.getAttribute('data-x')), y: Number(await hud.getAttribute('data-y')), health: Number(await hud.getAttribute('data-health')) });
