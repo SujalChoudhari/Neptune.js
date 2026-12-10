@@ -56,6 +56,7 @@ const batches = [
     "tests/release-notes.test.js",
     "tests/scene-transition.test.js",
     "triton/tests/inspector-browser-smoke.test.js",
+    "triton/tests/scene-transition-authoring.test.js",
     "triton/tests/welcome-screen-browser-smoke.test.js",
     "tests/dev-server.test.js",
     "tests/emberfall-browser.test.js",

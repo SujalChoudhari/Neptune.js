@@ -22,7 +22,7 @@ const project = { type: "project", version: "1.0.0", schemaVersion: 1, name: "In
 const annex = {
     type: "scene", schemaVersion: 1, id: "annex", name: "Annex",
     entities: [
-        { id: "annex-entry", transform: { pos: { x: 3, y: 3 } }, components: [
+        { id: "annex-entry", name: "Annex Arrival", transform: { pos: { x: 3, y: 3 } }, components: [
             { type: "SpawnPoint", props: { spawnId: "annex-entry", facing: "right" } }
         ] },
         { id: "annex-return", transform: { pos: { x: 4, y: 3 } }, components: [
@@ -66,7 +66,10 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     await context.addInitScript(({ initialScene, initialProject, initialAnnex, movementModule }) => {
         window.__files = JSON.parse(localStorage.getItem("inspector_smoke_files") || "null") ||
             { "scenes/main.scene": structuredClone(initialScene), "project.npt": structuredClone(initialProject),
-                "scenes/annex.scene": structuredClone(initialAnnex), "scripts/walker.js": movementModule };
+                "scenes/annex.scene": structuredClone(initialAnnex), "scripts/walker.js": movementModule,
+                "scenes/other.scene": { type: "scene", schemaVersion: 1, id: "other", name: "Other",
+                    entities: [{ id: "other-entry", name: "Other Arrival", transform: { pos: { x: 2, y: 1 } },
+                        components: [{ type: "SpawnPoint", props: { spawnId: "other-entry" } }] }] } };
         window.__nativeCalls = [];
         window.__TAURI_INTERNALS__ = { metadata: { currentWindow: { label: "main" } }, transformCallback: () => 1, invoke: async (command, args = {}) => {
             window.__nativeCalls.push({ command, args });
@@ -78,7 +81,13 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
                 "scenes/annex.scene": { id: "scenes/annex.scene", parentId: "scene-folder", name: "annex.scene", type: "scene", children: [] }
             };
             if (command === "read_project") return JSON.stringify(window.__files["project.npt"]);
-            if (command === "read_scene") return JSON.stringify(window.__files[args.path]);
+            if (command === "read_scene") {
+                if (args.path === "scenes/annex.scene" && window.__holdAnnexRead) {
+                    window.__holdAnnexRead = false;
+                    await new Promise(resolve => { window.__releaseAnnexRead = resolve; });
+                }
+                return JSON.stringify(window.__files[args.path]);
+            }
             if (command === "write_scene") {
                 window.__files[args.path] = JSON.parse(args.content);
                 localStorage.setItem("inspector_smoke_files", JSON.stringify(window.__files));
@@ -279,7 +288,28 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     await page.getByRole("group", { name: "spawnId", exact: true }).locator("input").fill("foxglove-door");
     await tavernChild("Exit Door").click();
     await page.getByPlaceholder("Project-relative .scene path").fill("scenes/annex.scene");
-    await page.getByRole("group", { name: "spawnPoint", exact: true }).locator("input").fill("annex-entry");
+    const arrival = page.getByRole("group", { name: "spawnPoint", exact: true });
+    await arrival.getByRole("button", { name: "Keep position (no marker)" }).click();
+    await page.getByRole("button", { name: "annex-entry · Annex Arrival", exact: true }).click();
+
+    const destinationPath = page.getByPlaceholder("Project-relative .scene path");
+    await destinationPath.fill("scenes/other.scene");
+    await arrival.getByRole("alert").getByText("Entry marker “annex-entry” is missing from the destination scene.", { exact: true }).waitFor();
+    await arrival.getByRole("button", { name: "Saved: annex-entry" }).click();
+    await page.getByRole("button", { name: "other-entry · Other Arrival", exact: true }).waitFor();
+    await destinationPath.click();
+    await destinationPath.fill("scenes/missing.scene");
+    await arrival.getByRole("alert").getByText("Could not read the destination scene.", { exact: true }).waitFor();
+    await page.evaluate(() => { window.__holdAnnexRead = true; });
+    await destinationPath.fill("scenes/annex.scene");
+    await page.waitForFunction(() => Boolean(window.__releaseAnnexRead));
+    await destinationPath.fill("scenes/main.scene");
+    await page.evaluate(() => window.__releaseAnnexRead());
+    await arrival.getByRole("alert").getByText("Choose another scene. A scene transition cannot target its own scene.", { exact: true }).waitFor();
+    await arrival.getByRole("button", { name: "Saved: annex-entry" }).waitFor();
+    await destinationPath.fill("scenes/annex.scene");
+    await arrival.getByRole("button", { name: "annex-entry · Annex Arrival", exact: true }).waitFor();
+    assert.equal(await arrival.getByRole("alert").count(), 0);
     await page.getByRole("button", { name: "Save scene" }).click();
     await page.waitForFunction(id => {
         const room = window.__files["scenes/main.scene"].entities.find(entity => entity.id === id);
