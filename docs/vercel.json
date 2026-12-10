@@ -1,6 +1,12 @@
 {
   "trailingSlash": true,
   "rewrites": [
-    { "source": "/docs/(.*)", "destination": "/$1" }
-  ]
+    {
+      "source": "/docs/(.*)",
+      "destination": "/$1"
+    }
+  ],
+  "framework": null,
+  "buildCommand": "node prepare-static-site.mjs",
+  "outputDirectory": "."
 }

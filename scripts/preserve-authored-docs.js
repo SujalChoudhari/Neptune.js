@@ -4,7 +4,7 @@ import { join } from "node:path";
 export function preserveAuthoredDocs(sourceDirectory, generatedDirectory) {
   // Keep developer guides; public game assets and aliases are generated fresh.
   for (const entry of readdirSync(sourceDirectory, { withFileTypes: true })) {
-    if (entry.isFile() && (entry.name.endsWith(".md") || entry.name === "vercel.json")) {
+    if (entry.isFile() && (entry.name.endsWith(".md") || ["vercel.json", "prepare-static-site.mjs"].includes(entry.name))) {
       cpSync(join(sourceDirectory, entry.name), join(generatedDirectory, entry.name));
     }
   }
