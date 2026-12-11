@@ -1,7 +1,9 @@
 import "./setup_mocks.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
@@ -10,6 +12,8 @@ import { createServer } from "node:net";
 import { get } from "node:http";
 import { chromium } from "playwright";
 import { application, SceneManager, Shape, Transform } from "../src/neptune.js";
+
+import { createPreviewServer } from "../scripts/serve.js";
 
 const exampleRoot = new URL("../examples/first-game/", import.meta.url);
 const getResponse = url => new Promise((resolve, reject) => {
@@ -119,4 +123,59 @@ test("first-game tutorial runs and renders in Chromium from the documented serve
     });
     assert.deepEqual(pageErrors, []);
     assert.equal(await page.locator("#neptune-play").count(), 0);
+});
+
+test("Getting Started snippets draw their first sprite without installed dependencies", async t => {
+    const docs = await readFile(new URL("../static/tutorials/00-Getting Started.md", import.meta.url), "utf8");
+    const snippets = Object.fromEntries(
+        [...docs.matchAll(/^```(html|js)\r?\n([\s\S]*?)^```/gm)].map(([, language, code]) => [language, code])
+    );
+    assert.ok(snippets.html && snippets.js, "Getting Started supplies copyable HTML and JavaScript");
+    const source = process.env.NEPTUNE_QUICK_START_SOURCE
+        ? resolve(process.env.NEPTUNE_QUICK_START_SOURCE)
+        : fileURLToPath(new URL("../", import.meta.url));
+    const root = await mkdtemp(join(tmpdir(), "neptune-first-sprite-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await cp(join(source, "src"), join(root, "src"), { recursive: true });
+    const asset = "examples/emberfall/assets/wanderer-rest.png";
+    await mkdir(join(root, "examples/emberfall/assets"), { recursive: true });
+    await cp(join(source, asset), join(root, asset));
+    await mkdir(join(root, "my-game"));
+    await writeFile(join(root, "my-game/index.html"), snippets.html);
+    await writeFile(join(root, "my-game/main.js"), snippets.js);
+
+    const server = await createPreviewServer(root);
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => { server.closeAllConnections(); server.close(); });
+    const browser = await chromium.launch({ headless: true });
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+        if (message.type() === "error") errors.push(message.text());
+    });
+    await page.addInitScript(() => {
+        const original = CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+            const result = original.call(this, image, ...args);
+            if (image instanceof HTMLImageElement && image.naturalWidth > 0 && image.src.endsWith("/wanderer-rest.png")) {
+                window.renderedStarterSprite = true;
+            }
+            return result;
+        };
+    });
+    await page.goto(`http://127.0.0.1:${server.address().port}/my-game/`);
+    await page.getByRole("button", { name: "Play Game" }).click();
+    await page.waitForFunction(() => window.renderedStarterSprite === true);
+    await page.waitForFunction(() => {
+        const canvas = document.querySelector("#neptune-canvas");
+        const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i + 3] && (pixels[i] !== 23 || pixels[i + 1] !== 33 || pixels[i + 2] !== 43)) return true;
+        }
+        return false;
+    });
+    assert.deepEqual(errors, []);
 });
