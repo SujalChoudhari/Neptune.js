@@ -13,7 +13,7 @@ async function serve(t, root) {
     const server = await createPreviewServer(root);
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
-    t.after(() => new Promise(resolve => server.close(resolve)));
+    t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
     return `http://127.0.0.1:${server.address().port}`;
 }
 
@@ -159,4 +159,156 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
     await page.keyboard.press('d');
     await page.waitForFunction(x => Number(document.body.dataset.playerX) === x + 2, startingX);
     assert.deepEqual(unexpected, []);
+});
+
+test('SHIP-01: linked scenes preflight before writing and playable exports traverse both ways', { timeout: 40_000 }, async t => {
+    const workspace = await mkdtemp(join(tmpdir(), 'neptune-linked-export-'));
+    t.after(() => rm(workspace, { recursive: true, force: true }));
+    const root = join(workspace, 'source');
+    const host = join(workspace, 'host');
+    const output = join(host, 'My Village');
+    const main = 'scenes/Main.scene';
+    const annex = 'scenes/Interior/Foxglove Annex.scene';
+    for (const folder of [join(root, 'scenes/Interior'), join(root, 'scripts'), host]) await mkdir(folder, { recursive: true });
+    const manifest = join(root, 'Village.npt');
+    await writeFile(manifest, JSON.stringify({ type: 'project', schemaVersion: 1, name: 'My Village', mainScene: main, scenes: [] }));
+    function fixtures() {
+        const transform = (x, y) => ({ pos: { x, y } });
+        const position = (id, x, y, components = [], children = []) => ({ id, name: id, transform: transform(x, y), components, children });
+        const marker = (entity, id, x, y) => position(entity, x, y, [{ type: 'SpawnPoint', props: { spawnId: id, facing: 'right' } }]);
+        const door = (name, x, y, targetScene, spawnPoint) => position(name, x, y, [
+            { type: 'TriggerCollider', props: { width: 0.5, height: 1, offsetY: -0.5 } },
+            { type: 'SceneTransition', props: { targetScene, spawnPoint, trigger: 'enter' } }
+        ]);
+        const square = { type: 'scene', schemaVersion: 1, id: 'square', name: 'Square', entities: [
+            position('player', 1, 2, [{ type: 'ProjectBehaviour', props: { module: 'scripts/walker.js' } }]),
+            marker('return-marker', 'square-start', 1, 2),
+            door('Annex door', 2, 2, annex, 'annex-start'),
+            { ...door('Draft door', 8, 8, 'scenes/Draft.scene', ''), active: false }
+        ] };
+        const room = { type: 'scene', schemaVersion: 1, id: 'annex', name: 'Annex', layers: [{
+            type: 'object_layer', entities: [
+                position('doorway', 3, 3, [], [marker('annex-marker', 'annex-start', 1, 0)]),
+                door('Square door', 5, 3, main, 'square-start'),
+                position('Annex lantern', 8, 8, [{ type: 'ProjectBehaviour', props: { module: 'scripts/lamp.js' } }])
+            ]
+        }] };
+        return { square, room };
+    }
+    const save = (path, scene) => writeFile(join(root, path), JSON.stringify(scene));
+    const run = dir => execFileSync(process.execPath, [
+        fileURLToPath(new URL('../scripts/export-project.mjs', import.meta.url)), manifest, dir
+    ], { stdio: 'pipe' });
+    const noExport = async (name, diagnostic) => {
+        const invalid = join(host, name);
+        assert.throws(() => run(invalid), e => e.status === 1 && diagnostic.test(e.stderr.toString()));
+        await assert.rejects(access(invalid), { code: 'ENOENT' });
+    };
+    const { square, room } = fixtures();
+    await save(main, square);
+    await writeFile(join(root, 'scripts/walker.js'), `
+        export function create({ entity, engine }) {
+            const move = new engine.Nereid.TopDownController({ speed: 3 });
+            entity.AddComponent(move);
+            return { update(dt) { move.move({ x: Number(engine.KeyboardInput.IsKeyDown(39)), y: 0 }, dt); } };
+        }
+    `);
+    await noExport('Missing destination', /Main\.scene.*Annex door.*Foxglove Annex\.scene.*not included/i);
+    await save(annex, room);
+    await noExport('Missing destination module', /Foxglove Annex\.scene.*Annex lantern.*scripts\/lamp\.js.*not included/i);
+    await writeFile(join(root, 'scripts/lamp.js'), 'export const create = () => ({});');
+    const objects = room.layers[0].entities;
+    objects[0].active = false;
+    await save(annex, room);
+    await noExport('Inactive marker', /Main\.scene.*Annex door.*annex-start.*inactive/i);
+    objects[0].active = true;
+    const child = objects[0].children[0];
+    const transform = child.transform;
+    delete child.transform;
+    await save(annex, room);
+    await noExport('Transformless entry', /Main\.scene.*Annex door.*annex-start.*no Transform/i);
+    child.transform = transform;
+    objects.push({ ...child, id: 'duplicate' });
+    await save(annex, room);
+    await noExport('Duplicate marker', /Main\.scene.*Annex door.*annex-start.*ambiguous/i);
+    objects.pop();
+    const link = square.entities[2].components[1].props;
+    link.targetScene = main;
+    await save(main, square);
+    await noExport('Same scene', /Main\.scene.*Annex door.*cannot target its own scene/i);
+    link.targetScene = 'scenes/Interior/foxglove Annex.scene';
+    await save(main, square);
+    await noExport('Wrong destination case', /Main\.scene.*Annex door.*not included.*check spelling and case/i);
+    link.targetScene = annex;
+    await save(main, square);
+    await save(annex, { ...room, id: undefined });
+    await noExport('No saved scene ID', /Annex door.*Foxglove Annex\.scene.*needs a saved scene ID/i);
+    await save(annex, { ...room, id: square.id });
+    await noExport('Duplicate scene id', /Foxglove Annex\.scene.*duplicate scene id.*square/i);
+    await save(annex, room);
+    await writeFile(join(root, 'scenes/Draft.scene'), '{still drafting');
+    run(output);
+    await rm(root, { recursive: true });
+
+    const origin = await serve(t, host);
+    const base = '/My%20Village/';
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage();
+    const seen = [];
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('request', request => {
+        const url = new URL(request.url());
+        if (url.protocol !== 'blob:') seen.push(url.pathname);
+    });
+    await page.goto(origin + base);
+    await page.getByRole('button', { name: 'Play Game' }).click();
+    const read = () => page.evaluate(() => {
+        const scene = window.game.scene;
+        const player = scene.children.find(entity => entity.id === 'player');
+        const transform = player?.components.find(component => component.constructor.name === 'Transform');
+        return { id: scene.id, x: transform?.position.x, y: transform?.position.y };
+    });
+    async function walkTo(id) {
+        await page.keyboard.down('ArrowRight');
+        try { await page.waitForFunction(expected => window.game.scene?.id === expected, id); }
+        finally { await page.keyboard.up('ArrowRight'); }
+    }
+    await page.waitForFunction(() => window.game.scene?.id === 'square');
+    assert.deepEqual(await read(), { id: 'square', x: 1, y: 2 });
+    await walkTo('annex');
+    const arrival = await read();
+    assert.equal(arrival.y, 3);
+    assert.ok(arrival.x >= 4 && arrival.x < 4.4);
+    await walkTo('square');
+    const returned = await read();
+    assert.equal(returned.y, 2);
+    assert.ok(returned.x >= 1 && returned.x < 1.4);
+    assert.ok(seen.includes(base + 'scenes/Interior/Foxglove%20Annex.scene'));
+    assert.ok(seen.every(pathname => pathname.startsWith(base)), `no request outside the isolated static game: ${seen}`);
+    assert.deepEqual(errors, []);
+});
+
+test('preflight stops cleanly when the reachable scene budget is exhausted', async t => {
+    const workspace = await mkdtemp(join(tmpdir(), 'neptune-export-limit-'));
+    t.after(() => rm(workspace, { recursive: true, force: true }));
+    const source = join(workspace, 'source');
+    await mkdir(join(source, 'scenes'), { recursive: true });
+    const manifest = join(source, 'Game.npt');
+    const output = join(workspace, 'site');
+    const scenePath = index => `scenes/room-${index}.scene`;
+    await writeFile(manifest, JSON.stringify({ type: 'project', schemaVersion: 1, mainScene: scenePath(0) }));
+    for (let i = 0; i <= 256; i++) {
+        const entities = i < 256 ? [{ name: 'Next room', components: [
+            { type: 'SceneTransition', props: { targetScene: scenePath(i + 1) } }
+        ] }] : [];
+        await writeFile(join(source, scenePath(i)), JSON.stringify({ type: 'scene', schemaVersion: 1, id: i, entities }));
+    }
+    assert.throws(() => execFileSync(process.execPath, [
+        fileURLToPath(new URL('../scripts/export-project.mjs', import.meta.url)), manifest, output
+    ], { stdio: 'pipe' }), error =>
+        error.status === 1 && /room-255\.scene.*Next room.*more than 256 scenes.*room-256\.scene/.test(error.stderr.toString()));
+    await assert.rejects(access(output), { code: 'ENOENT' });
 });
