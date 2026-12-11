@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AudioMixer } from "../src/proteus/audioMixer.js";
+import { SoundPool } from "../src/proteus/soundPool.js";
 
 class TestAudio {
     constructor(path) {
         this.src = path;
         this.paused = true;
         this.currentTime = 0;
+    }
+
+    get volume() { return this.gain; }
+    set volume(gain) {
+        if (!Number.isFinite(gain) || gain < 0 || gain > 1) throw new RangeError("invalid playback gain");
+        this.gain = gain;
     }
 
     async play() { this.paused = false; }
@@ -42,4 +49,20 @@ test("invalid replacement preserves the existing pool and its playback", () => {
     assert.throws(() => mixer.addSound("hit", "new-hit.wav", 0), /positive integer/);
     assert.equal(mixer.sounds.hit, old);
     assert.ok(old.pool.every(voice => !voice.paused));
+});
+
+test("sound pool bounds per-play gain and recovers after a malformed volume", () => {
+    const pool = new SoundPool("hit.wav", 2);
+    pool.setVolume(0.8);
+    pool.play(2);
+    pool.play(-1);
+    assert.deepEqual(pool.pool.map(voice => voice.volume), [0.8, 0]);
+    pool.play(NaN);
+    assert.equal(pool.pool[0].volume, 0);
+    pool.setVolume(NaN);
+    pool.play();
+    assert.equal(pool.pool[1].volume, 0);
+    pool.setVolume(0.6);
+    pool.play(0.5);
+    assert.equal(pool.pool[0].volume, 0.3);
 });
