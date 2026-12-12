@@ -60,4 +60,6 @@ Open [http://127.0.0.1:8000/my-game/](http://127.0.0.1:8000/my-game/) and click 
 
 If you get a 404, check that `my-game/` is next to `src/` inside the folder from which you started the server. If the page loads but stays blank, open the browser console and check the module and image paths first.
 
+Prefer a visual editor? [Try Triton](tutorial-01-Introduction.html#try-the-triton-editor). This browser tutorial can be completed without it.
+
 Next: [read how the first-game example is put together](https://github.com/SujalChoudhari/Neptune.js/blob/main/docs/tutorials/first-game.md), or [play Emberfall Expedition](emberfall/adventure.html).

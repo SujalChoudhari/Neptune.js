@@ -20,13 +20,20 @@ Neptune can render 2D graphics. It can render basic shapes like rectangle, circl
 
 ## How Neptune works?
 
-Neptune uses a entity component based system. This system is suitable larger projecs where you need to reuse code. However there is no editor support, yet.
-You can [contribute to the editor](https://github.com/SujalChoudhari/Neptune.js) if you want.
+Neptune uses entities and reusable components. You can write a game directly in JavaScript or use **Triton**, the separate desktop editor, to author scenes visually. Browser games do not need Triton.
 
 Neptune.js as the name suggests, it uses Javascript as the main and only language.
 Neptune comes with built in basic components, such as Transform, Sprite, etc. You can also create your own components and use them in your game.
 
 Neptune is opensource thus making new features and fixing bugs is easy. You can contribute to Neptune by making a pull request.
+
+## Try the Triton editor
+
+Follow the [source setup in the repository](https://github.com/SujalChoudhari/Neptune.js#development-setup). The desktop app handles project files. `npm run dev:editor` only previews the frontend; it cannot open or save native project files by itself.
+
+Open a project in Triton, switch to **Edit**, and open a scene from the **Project** panel. Then open **Add GameObject → Place Tavern Template** in the Hierarchy. Expand **Tavern** to see the arrival marker, exit door, and furniture. Undo and Redo act on the whole placement. Use **Save scene** in the Inspector and reopen the scene to check your edit. Switch to **Game View** and use **Play** to preview it. The template's exit starts unlinked; placing the tavern does not connect two maps.
+
+See the [Triton editor guide](https://github.com/SujalChoudhari/Neptune.js/blob/main/docs/tutorials/editor-api.md) for more about scene authoring. To publish an ordinary saved project as a standalone game, use the [CLI export workflow](https://github.com/SujalChoudhari/Neptune.js#export-a-saved-project-to-the-browser), not the frontend preview.
 
 ## Entity Component System
 
