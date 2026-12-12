@@ -71,3 +71,10 @@ Each placement has its own entity, component, and arrival IDs. Rename or edit th
 Save the destination scene with its arrival marker. In the source scene, select **Exit Door** and choose the destination in **targetScene** (for example, `scenes/annex.scene`). In **spawnPoint**, choose the arrival by its ID and entity name. The Inspector lists unique, active entries from the saved destination and flags a broken saved link without changing its ID. **Keep position (no marker)** clears the arrival ID but keeps the destination scene. Repeat in the other scene for the return link. Save both scenes, reopen the starting scene, and walk through both doors in Game View.
 
 Walking into an **Enter** door uses the character's existing Nereid **TopDownController** with automatic scene colliders and the door's TriggerCollider; the links need no per-door script. **Interact** doors still require the project's own interaction handler. Keep arrival markers clear of overlapping door triggers and leave room for the character collider to move. Moving the tavern parent moves its trigger and arrival together; the marker's Facing remains a compass direction in the destination. Walk-through trigger sizes are axis-aligned world units. Linked asset overrides, schedules and native Windows verification are separate.
+
+
+### Check a saved project before browser export
+
+Save your changes, stop Play mode, and choose **Check browser export** in Triton's toolbar. Choose **Run check**. The check starts at the saved Main Scene and follows active, configured doors. If a linked scene, arrival marker or compiled script is missing, the result names the saved source scene and entity. Fix the reference, save and run the check again.
+
+This only reads the project. Passes do not write a browser build, include unsaved edits, verify every asset or certify native packaging. Use the [browser export CLI](../../README.md#export-a-saved-project-to-the-browser) to create the output and rerun the filesystem checks.

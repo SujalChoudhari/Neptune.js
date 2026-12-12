@@ -218,6 +218,10 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     await noExport('Missing destination module', /Foxglove Annex\.scene.*Annex lantern.*scripts\/lamp\.js.*not included/i);
     await writeFile(join(root, 'scripts/lamp.js'), 'export const create = () => ({});');
     const objects = room.layers[0].entities;
+    objects[0].components.push(null);
+    await save(annex, room);
+    await noExport('Malformed linked component', /Invalid linked scene.*Foxglove Annex.*invalid component/i);
+    objects[0].components.pop();
     objects[0].active = false;
     await save(annex, room);
     await noExport('Inactive marker', /Main\.scene.*Annex door.*annex-start.*inactive/i);

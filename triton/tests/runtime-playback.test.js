@@ -288,7 +288,7 @@ test("EditorToolbar Play, Pause, and Stop buttons control the runtime Applicatio
         const sourcefile = path.resolve("triton/src/components/layout/EditorToolbar.tsx")
         const bundle = buildSync({
             bundle: true,
-            external: ["react", "react/jsx-runtime", "@/components/library", "lucide-react", "@/components/dialogs/SettingsDialog", "@/context/GameContext", "@/lib/utils"],
+            external: ["react", "react/jsx-runtime", "@/components/library", "lucide-react", "@/components/dialogs/SettingsDialog", "@/components/dialogs/BrowserExportCheck", "@/context/FileSystemContext", "@/context/GameContext", "@/lib/utils"],
             format: "cjs",
             platform: "node",
             write: false,
@@ -301,6 +301,8 @@ test("EditorToolbar Play, Pause, and Stop buttons control the runtime Applicatio
             "@/components/library": { ThemedIconButton: "ThemedIconButton", useModal: () => ({ showModal() {} }) },
             "lucide-react": new Proxy({}, { get: (_target, name) => String(name) }),
             "@/components/dialogs/SettingsDialog": { SettingsModalContent: "SettingsModalContent" },
+            "@/components/dialogs/BrowserExportCheck": { BrowserExportCheck: "BrowserExportCheck" },
+            "@/context/FileSystemContext": { useFileSystem: () => ({ rootPath: "/project" }) },
             "@/context/GameContext": { useGameContext: () => ({
                 play: () => {
                     const action = getPlayAction(runtimeState.isPlaying, runtimeState.isPaused)
@@ -339,10 +341,12 @@ test("EditorToolbar Play, Pause, and Stop buttons control the runtime Applicatio
 
         assert.equal(findButton(render(), "Pause").props.disabled, true)
         assert.equal(findButton(render(), "Stop").props.disabled, true)
+        assert.equal(findButton(render(), "Check browser export").props.disabled, false)
         findButton(render(), "Play").props.onClick()
         assert.equal(app.isRunning, true)
         assert.equal(findButton(render(), "Play").props.disabled, true)
         assert.equal(findButton(render(), "Pause").props.disabled, false)
+        assert.equal(findButton(render(), "Check browser export").props.disabled, true)
 
         findButton(render(), "Pause").props.onClick()
         assert.equal(app.isPaused, true)

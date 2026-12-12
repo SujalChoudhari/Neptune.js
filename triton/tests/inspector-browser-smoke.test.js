@@ -75,10 +75,12 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
             window.__nativeCalls.push({ command, args });
             if (command === "open_existing_project") return true;
             if (command === "scan_project") return {
-                root: { id: "root", parentId: null, name: "Inspector Smoke", type: "folder", children: ["scene-folder"] },
+                root: { id: "root", parentId: null, name: "Inspector Smoke", type: "folder", children: ["scene-folder", "scripts"] },
                 "scene-folder": { id: "scene-folder", parentId: "root", name: "scenes", type: "folder", children: ["scenes/main.scene", "scenes/annex.scene"] },
                 "scenes/main.scene": { id: "scenes/main.scene", parentId: "scene-folder", name: "main.scene", type: "scene", children: [] },
-                "scenes/annex.scene": { id: "scenes/annex.scene", parentId: "scene-folder", name: "annex.scene", type: "scene", children: [] }
+                "scenes/annex.scene": { id: "scenes/annex.scene", parentId: "scene-folder", name: "annex.scene", type: "scene", children: [] },
+                scripts: { id: "scripts", parentId: "root", name: "scripts", type: "folder", children: ["scripts/walker.js"] },
+                "scripts/walker.js": { id: "scripts/walker.js", parentId: "scripts", name: "walker.js", type: "script", children: [] }
             };
             if (command === "read_project") return JSON.stringify(window.__files["project.npt"]);
             if (command === "read_scene") {
@@ -360,5 +362,28 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
         ["scenes/annex.scene", "scenes/main.scene"]
     );
     await page.getByTitle("Stop", { exact: true }).click();
+    // Change the saved return door externally. Preflight must read the saved graph, not Game View.
+    const filesBeforeCheck = await page.evaluate(() => {
+        const door = window.__files["scenes/annex.scene"].entities.find(entity => entity.id === "annex-return");
+        door.components.find(component => component.type === "SceneTransition").props.targetScene = "scenes/Main.scene";
+        return JSON.stringify(window.__files);
+    });
+    await page.getByRole("button", { name: "Check browser export" }).click();
+    await page.getByRole("button", { name: "Run check" }).click();
+    await page.getByRole("alert").filter({ hasText: /annex.scene.*annex-return.*Main.scene.*spelling and case/ }).waitFor();
+    assert.equal(await page.evaluate(() => JSON.stringify(window.__files)), filesBeforeCheck);
+    await page.evaluate(() => {
+        const door = window.__files["scenes/annex.scene"].entities.find(entity => entity.id === "annex-return");
+        door.components.find(component => component.type === "SceneTransition").props.targetScene = "scenes/main.scene";
+        window.__nativeCalls.length = 0;
+    });
+    await page.getByRole("button", { name: "Run check" }).click();
+    await page.getByRole("status").filter({ hasText: "Checked 2 reachable scenes" }).waitFor();
+    const preflightCalls = await page.evaluate(() => window.__nativeCalls);
+    assert.deepEqual(preflightCalls.filter(call => call.command === "read_scene").map(call => call.args.path), [
+        "scenes/main.scene", "scenes/annex.scene"
+    ]);
+    assert.ok(preflightCalls.every(call => !/write|export/.test(call.command)), JSON.stringify(preflightCalls));
+    await page.getByRole("button", { name: "Close", exact: true }).click();
     assert.deepEqual(errors, [], `unexpected browser errors: ${errors.join("; ")}`);
 });

@@ -2,13 +2,16 @@ import {
     ThemedIconButton,
     useModal
 } from "@/components/library"
-import { Play, Pause, Square, Settings, Star, FileBox } from "lucide-react"
+import { Play, Pause, Square, Settings, Star, FileBox, PackageCheck } from "lucide-react"
 import { SettingsModalContent } from "@/components/dialogs/SettingsDialog"
+import { BrowserExportCheck } from "@/components/dialogs/BrowserExportCheck"
+import { useFileSystem } from "@/context/FileSystemContext"
 import { useGameContext } from "@/context/GameContext"
 import { cn } from "@/lib/utils"
 
 export function EditorToolbar() {
     const { showModal } = useModal();
+    const { rootPath } = useFileSystem();
 
     const {
         play,
@@ -94,7 +97,21 @@ export function EditorToolbar() {
                 </ThemedIconButton>
             </div>
 
-            <div className="flex-1 flex justify-end">
+            <div className="flex-1 flex justify-end gap-1">
+                <ThemedIconButton
+                    size="sm"
+                    title="Check browser export"
+                    aria-label="Check browser export"
+                    disabled={!rootPath || isPlaying}
+                    onClick={() => showModal({
+                        title: "Check browser export",
+                        content: <BrowserExportCheck />,
+                        showCancel: false,
+                        confirmText: "Close"
+                    })}
+                >
+                    <PackageCheck className="w-3.5 h-3.5 text-muted-foreground" />
+                </ThemedIconButton>
                 <ThemedIconButton
                     size="sm"
                     title="Settings"

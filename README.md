@@ -48,7 +48,9 @@ Use an exact-case, project-relative `.scene` or `.scn` file under `scenes/`. The
 
 Compile TypeScript behaviours first with `npm run build:project-module -- <project-folder> <entry.ts> <output.js>`, putting the output in `scripts/` and pointing the scene's ProjectBehaviour at that JavaScript file. Runtime modules must be self-contained. Before creating the output folder, the CLI checks the saved Main Scene and scenes reachable through active, configured SceneTransition components. Use stable, unique scene IDs, exact-case destination paths under `scenes/`, and a unique active destination SpawnPoint with a Transform. Leave the entry ID blank to keep the traveler’s position. Links back to an already checked scene work, including two-way doors; self-links are rejected. If a link is broken, the error names the source scene and entity. The preflight checks at most 256 reachable scenes and verifies that their configured ProjectBehaviour modules are included without executing them.
 
-The CLI does not package custom webpages, verify every asset or scene loaded only by a script, or integrate with Triton's Windows UI. Keep using `export:emberfall` for Emberfall's custom title menu and both sample routes.
+In Triton, use **Check browser export** in the toolbar before running the CLI. It checks saved scenes only, so save your changes first. It reports broken reachable links and missing compiled modules without writing project or export files. The check does not create the export or replace the CLI's filesystem checks.
+
+The CLI does not package custom webpages or verify every asset or scene loaded only by a script. Keep using `export:emberfall` for Emberfall's custom title menu and both sample routes.
 
 The Triton production frontend build also emits the same launcher files under `triton/dist/neptune-export/`, ready for use by a future editor export command. The kit alone is not a game: the command still needs to copy the selected project's manifest and runtime files.
 
