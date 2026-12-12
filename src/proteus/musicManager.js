@@ -3,6 +3,8 @@
  * @class MusicManager
  */
 export class MusicManager {
+    #fade = null;
+
     constructor() {
         this.tracks = {}; // { name: HTMLAudioElement }
         this.currentTrack = null;
@@ -37,13 +39,13 @@ export class MusicManager {
         }
 
         if (this.currentTrack === newTrack) return;
+        this.#cancelFade();
 
         if (crossfade && this.currentTrack) {
             this._crossfade(newTrack);
         } else {
             if (this.currentTrack) {
-                this.currentTrack.pause();
-                this.currentTrack.currentTime = 0;
+                this.#stopTrack(this.currentTrack);
             }
             newTrack.volume = this.volume;
             newTrack.play().catch(() => { });
@@ -59,33 +61,52 @@ export class MusicManager {
         const oldTrack = this.currentTrack;
         const fadeSteps = 20;
         const stepTime = (this.fadeTime * 1000) / fadeSteps;
-        let step = 0;
+        const fade = {
+            oldTrack, newTrack, progress: 0, timer: null,
+            oldLevel: this.volume > 0 ? oldTrack.volume / this.volume : 1
+        };
 
         newTrack.volume = 0;
         newTrack.play().catch(() => { });
         this.currentTrack = newTrack;
-
-        const fade = setInterval(() => {
-            step++;
-            const t = step / fadeSteps;
-            oldTrack.volume = Math.max(0, this.volume * (1 - t));
-            newTrack.volume = Math.min(this.volume, this.volume * t);
-
-            if (step >= fadeSteps) {
-                clearInterval(fade);
-                oldTrack.pause();
-                oldTrack.currentTime = 0;
-            }
+        this.#fade = fade;
+        this._fading = true;
+        let step = 0;
+        fade.timer = setInterval(() => {
+            if (this.#fade !== fade) return;
+            fade.progress = ++step / fadeSteps;
+            this.#applyFade(fade);
+            if (step >= fadeSteps) this.#cancelFade();
         }, stepTime);
+    }
+
+    #applyFade(fade) {
+        fade.oldTrack.volume = this.volume * fade.oldLevel * (1 - fade.progress);
+        fade.newTrack.volume = this.volume * fade.progress;
+    }
+
+    #stopTrack(track) {
+        track.pause();
+        track.currentTime = 0;
+        track.volume = 0;
+    }
+
+    #cancelFade() {
+        const fade = this.#fade;
+        if (!fade) return;
+        this.#fade = null;
+        this._fading = false;
+        clearInterval(fade.timer);
+        this.#stopTrack(fade.oldTrack);
     }
 
     /**
      * Stop current track.
      */
     stop() {
+        this.#cancelFade();
         if (this.currentTrack) {
-            this.currentTrack.pause();
-            this.currentTrack.currentTime = 0;
+            this.#stopTrack(this.currentTrack);
             this.currentTrack = null;
         }
     }
@@ -96,8 +117,7 @@ export class MusicManager {
      */
     setVolume(vol) {
         this.volume = Math.max(0, Math.min(1, vol));
-        if (this.currentTrack) {
-            this.currentTrack.volume = this.volume;
-        }
+        if (this.#fade) this.#applyFade(this.#fade);
+        else if (this.currentTrack) this.currentTrack.volume = this.volume;
     }
 }

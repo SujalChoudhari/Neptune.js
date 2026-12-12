@@ -66,3 +66,45 @@ test("sound pool bounds per-play gain and recovers after a malformed volume", ()
     pool.play(0.5);
     assert.equal(pool.pool[0].volume, 0.3);
 });
+
+test("stopping music cancels the fade and immediately stops both tracks", ({ mock }) => {
+    mock.timers.enable({ apis: ["setInterval"] });
+    const music = new AudioMixer().music;
+    music.addTrack("town", "town.wav");
+    music.addTrack("dungeon", "dungeon.wav");
+    music.play("town");
+    music.play("dungeon");
+    mock.timers.tick(50);
+    assert.equal(music.tracks.town.paused, false);
+    music.stop();
+    for (const track of Object.values(music.tracks)) {
+        assert.equal(track.paused, true);
+        assert.equal(track.currentTime, 0);
+        assert.equal(track.volume, 0);
+    }
+    for (let i = 0; i < 20; i++) mock.timers.tick(50);
+    assert.equal(music.currentTrack, null);
+    assert.ok(Object.values(music.tracks).every(track => track.paused && track.volume === 0));
+});
+
+test("returning to a fading-out track cannot let the old fade stop it", ({ mock }) => {
+    mock.timers.enable({ apis: ["setInterval"] });
+    const music = new AudioMixer().music;
+    music.addTrack("town", "town.wav");
+    music.addTrack("dungeon", "dungeon.wav");
+    music.play("town");
+    music.play("dungeon");
+    for (let i = 0; i < 5; i++) mock.timers.tick(50);
+    const before = music.tracks.dungeon.volume;
+    music.play("town");
+    mock.timers.tick(50);
+    assert.ok(music.tracks.dungeon.volume <= before);
+    const incomingGain = music.tracks.town.volume;
+    music.setVolume(0.25);
+    assert.equal(music.tracks.town.volume, incomingGain / 2);
+    for (let i = 0; i < 19; i++) mock.timers.tick(50);
+    assert.equal(music.currentTrack, music.tracks.town);
+    assert.equal(music.tracks.town.paused, false);
+    assert.equal(music.tracks.town.volume, 0.25);
+    assert.equal(music.tracks.dungeon.paused, true);
+});
