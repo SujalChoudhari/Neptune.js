@@ -62,4 +62,4 @@ If you get a 404, check that `my-game/` is next to `src/` inside the folder from
 
 Prefer a visual editor? [Try Triton](tutorial-01-Introduction.html#try-the-triton-editor). This browser tutorial can be completed without it.
 
-Next: [read how the first-game example is put together](https://github.com/SujalChoudhari/Neptune.js/blob/main/docs/tutorials/first-game.md), or [play Emberfall Expedition](emberfall/adventure.html).
+Next: [add a platform to your scene](tutorial-02-Step%20by%20step.html), or [play Emberfall Expedition](emberfall/adventure.html).
