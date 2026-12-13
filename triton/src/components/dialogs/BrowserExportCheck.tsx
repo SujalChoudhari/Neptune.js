@@ -54,7 +54,7 @@ function ProjectCheck() {
 
     return (
         <div className="space-y-3">
-            <p>Checks the saved Main Scene, connected doors and compiled scripts. Save your changes before running the check. No files are written.</p>
+            <p>Checks the saved Main Scene, connected doors, local tilemaps and compiled scripts. Save your changes before running the check. No files are written.</p>
             <ThemedMenuButton disabled={checking} onClick={() => void check()}>
                 {checking ? "Checking…" : "Run check"}
             </ThemedMenuButton>

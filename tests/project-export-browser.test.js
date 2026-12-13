@@ -169,7 +169,16 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     const output = join(host, 'My Village');
     const main = 'scenes/Main.scene';
     const annex = 'scenes/Interior/Foxglove Annex.scene';
-    for (const folder of [join(root, 'scenes/Interior'), join(root, 'scripts'), host]) await mkdir(folder, { recursive: true });
+    const floor = 'maps/Interior/Foxglove Floor.map';
+    const floorUrl = './maps/Interior/Foxglove%20Floor.map';
+    for (const folder of ['scenes/Interior', 'maps/Interior', 'assets', 'scripts']) {
+        await mkdir(join(root, folder), { recursive: true });
+    }
+    await mkdir(host);
+    await copyFile(new URL('../examples/emberfall/assets/wanderer-rest.png', import.meta.url), join(root, 'assets/tile.png'));
+    await writeFile(join(root, floor), JSON.stringify({
+        width: 1, height: 1, tileSize: 32, columns: 6, tileset: 'assets/tile.png', data: [1]
+    }));
     const manifest = join(root, 'Village.npt');
     await writeFile(manifest, JSON.stringify({ type: 'project', schemaVersion: 1, name: 'My Village', mainScene: main, scenes: [] }));
     function fixtures() {
@@ -250,7 +259,20 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     await save(annex, { ...room, id: square.id });
     await noExport('Duplicate scene id', /Foxglove Annex\.scene.*duplicate scene id.*square/i);
     await save(annex, room);
-    await writeFile(join(root, 'scenes/Draft.scene'), '{still drafting');
+    const floorLayer = { type: 'tilemap', name: 'Annex Floor', src: 'maps/Interior/foxglove Floor.map' };
+    room.layers.push(floorLayer);
+    await save(annex, room);
+    await noExport('Wrong tilemap case', /Foxglove Annex\.scene.*layers\[1\].*Annex Floor.*maps\/Interior\/foxglove Floor\.map.*spelling and case/);
+    floorLayer.src = { type: 'tilemap', path: 'Maps/Interior/Foxglove Floor.map' };
+    await save(annex, room);
+    await noExport('Wrong tilemap directory case', /Foxglove Annex\.scene.*Annex Floor.*Maps\/Interior\/Foxglove Floor\.map.*not included/);
+    floorLayer.src = { type: 'tilemap', path: floorUrl };
+    square.layers = [{ type: 'tilemap', src: floor }];
+    await save(main, square);
+    await save(annex, room);
+    await save('scenes/Draft.scene', {
+        type: 'scene', id: 'draft', layers: [{ type: 'tilemap', src: 'maps/unfinished.map' }]
+    });
     run(output);
     await rm(root, { recursive: true });
 
@@ -282,7 +304,10 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     }
     await page.waitForFunction(() => window.game.scene?.id === 'square');
     assert.deepEqual(await read(), { id: 'square', x: 1, y: 2 });
+    const tile = source => page.evaluate(key => window.game.scene.navigationTilemaps.get(key)?.data[0], source);
+    assert.equal(await tile(floor), 0, 'main scene loaded its plain path tilemap');
     await walkTo('annex');
+    assert.equal(await tile(floorUrl), 0, 'annex loaded the object reference and registered its tile data');
     const arrival = await read();
     assert.equal(arrival.y, 3);
     assert.ok(arrival.x >= 4 && arrival.x < 4.4);
@@ -291,6 +316,8 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     assert.equal(returned.y, 2);
     assert.ok(returned.x >= 1 && returned.x < 1.4);
     assert.ok(seen.includes(base + 'scenes/Interior/Foxglove%20Annex.scene'));
+    assert.ok(seen.includes(base + 'maps/Interior/Foxglove%20Floor.map'));
+    assert.ok(seen.includes(base + 'assets/tile.png'));
     assert.ok(seen.every(pathname => pathname.startsWith(base)), `no request outside the isolated static game: ${seen}`);
     assert.deepEqual(errors, []);
 });

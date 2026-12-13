@@ -75,6 +75,6 @@ Walking into an **Enter** door uses the character's existing Nereid **TopDownCon
 
 ### Check a saved project before browser export
 
-Save your changes, stop Play mode, and choose **Check browser export** in Triton's toolbar. Choose **Run check**. The check starts at the saved Main Scene and follows active, configured doors. If a linked scene, arrival marker or compiled script is missing, the result names the saved source scene and entity. Fix the reference, save and run the check again.
+Save your changes, stop Play mode, and choose **Check browser export** in Triton's toolbar. Choose **Run check**. The check starts at the saved Main Scene and follows active, configured doors. If a linked scene, arrival marker, compiled script or project-local map referenced under `maps/` is missing, the result names the saved source scene and the relevant entity or tilemap layer. Fix the reference, save and run the check again.
 
 This only reads the project. Passes do not write a browser build, include unsaved edits, verify every asset or certify native packaging. Use the [browser export CLI](../../README.md#export-a-saved-project-to-the-browser) to create the output and rerun the filesystem checks.

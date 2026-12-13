@@ -75,12 +75,16 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
             window.__nativeCalls.push({ command, args });
             if (command === "open_existing_project") return true;
             if (command === "scan_project") return {
-                root: { id: "root", parentId: null, name: "Inspector Smoke", type: "folder", children: ["scene-folder", "scripts"] },
+                root: { id: "root", parentId: null, name: "Inspector Smoke", type: "folder", children: window.__files["maps/Annex.map"] ? ["scene-folder", "scripts", "maps"] : ["scene-folder", "scripts"] },
                 "scene-folder": { id: "scene-folder", parentId: "root", name: "scenes", type: "folder", children: ["scenes/main.scene", "scenes/annex.scene"] },
                 "scenes/main.scene": { id: "scenes/main.scene", parentId: "scene-folder", name: "main.scene", type: "scene", children: [] },
                 "scenes/annex.scene": { id: "scenes/annex.scene", parentId: "scene-folder", name: "annex.scene", type: "scene", children: [] },
                 scripts: { id: "scripts", parentId: "root", name: "scripts", type: "folder", children: ["scripts/walker.js"] },
-                "scripts/walker.js": { id: "scripts/walker.js", parentId: "scripts", name: "walker.js", type: "script", children: [] }
+                "scripts/walker.js": { id: "scripts/walker.js", parentId: "scripts", name: "walker.js", type: "script", children: [] },
+                ...(window.__files["maps/Annex.map"] ? {
+                    maps: { id: "maps", parentId: "root", name: "maps", type: "folder", children: ["maps/Annex.map"] },
+                    "maps/Annex.map": { id: "maps/Annex.map", parentId: "maps", name: "Annex.map", type: "map", children: [] }
+                } : {})
             };
             if (command === "read_project") return JSON.stringify(window.__files["project.npt"]);
             if (command === "read_scene") {
@@ -375,10 +379,21 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     await page.evaluate(() => {
         const door = window.__files["scenes/annex.scene"].entities.find(entity => entity.id === "annex-return");
         door.components.find(component => component.type === "SceneTransition").props.targetScene = "scenes/main.scene";
+        window.__files["scenes/annex.scene"].layers = [{ type: "tilemap", name: "Annex Floor", src: "maps/annex.map" }];
+        window.__files["maps/Annex.map"] = { width: 1, height: 1, tileset: "assets/tile.png", data: [1] };
+    });
+    const beforeMapCheck = await page.evaluate(() => JSON.stringify(window.__files));
+    await page.getByRole("button", { name: "Run check" }).click();
+    await page.getByRole("alert").filter({ hasText: /annex\.scene.*Annex Floor.*maps\/annex\.map.*spelling and case/ }).waitFor();
+    assert.equal(await page.evaluate(() => JSON.stringify(window.__files)), beforeMapCheck);
+    await page.evaluate(() => {
+        window.__files["scenes/annex.scene"].layers[0].src = "maps/Annex.map";
         window.__nativeCalls.length = 0;
     });
+    const afterMapRepair = await page.evaluate(() => JSON.stringify(window.__files));
     await page.getByRole("button", { name: "Run check" }).click();
     await page.getByRole("status").filter({ hasText: "Checked 2 reachable scenes" }).waitFor();
+    assert.equal(await page.evaluate(() => JSON.stringify(window.__files)), afterMapRepair);
     const preflightCalls = await page.evaluate(() => window.__nativeCalls);
     assert.deepEqual(preflightCalls.filter(call => call.command === "read_scene").map(call => call.args.path), [
         "scenes/main.scene", "scenes/annex.scene"

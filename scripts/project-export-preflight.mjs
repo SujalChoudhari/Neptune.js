@@ -1,3 +1,4 @@
+import { getResourceReferenceTarget } from '../src/core/scene.js';
 import { SceneLoader } from '../src/core/sceneLoader.js';
 import { inspectDestinationMarkers, walkSceneObjects } from '../src/core/sceneObjectData.js';
 import { validateProjectModulePath } from '../src/scripts/projectBehaviour.js';
@@ -74,6 +75,26 @@ function validateModule(component, collected, location) {
     }
 }
 
+/** Check only explicit project-local map layers; other resource schemes are outside this pass. */
+function validateTilemapLayers(scene, scenePath, collected) {
+    const base = new URL('https://export.invalid/game/');
+    for (const [index, layer] of (Array.isArray(scene.layers) ? scene.layers : []).entries()) {
+        if (layer.type !== 'tilemap') continue;
+        const location = `${scenePath}: layers[${index}]${layer.name ? ` "${layer.name}"` : ''}`;
+        const target = getResourceReferenceTarget(layer.src, 'tilemap', `${location}.src`);
+        if (!/^(?:\.\/)*maps\//i.test(target)) continue;
+        let pathname;
+        try {
+            pathname = decodeURIComponent(new URL(target, base).pathname);
+        } catch (error) {
+            throw new Error(`${location}: invalid tilemap path "${target}"`, { cause: error });
+        }
+        if (!pathname.startsWith(base.pathname) || !collected.has(pathname.slice(base.pathname.length))) {
+            throw new Error(`${location}: tilemap "${target}" is not included in the export. Check spelling and case.`);
+        }
+    }
+}
+
 /** Inspect the saved scene graph using a caller-provided exact-case file inventory and reader. */
 export async function preflightBrowserExport(mainScene, collected, readSavedScene) {
     if (!isScenePath(mainScene)) {
@@ -114,6 +135,7 @@ export async function preflightBrowserExport(mainScene, collected, readSavedScen
     await readScene(mainScene);
     for (let i = 0; i < pending.length; i++) {
         const { scene, scenePath, stableId } = pending[i];
+        validateTilemapLayers(scene, scenePath, collected);
         for (const { entity, active, components } of walkSceneObjects(scene)) {
             const location = `${scenePath}: entity "${entity.name || entity.id || 'Entity'}"`;
             for (const component of components) {
