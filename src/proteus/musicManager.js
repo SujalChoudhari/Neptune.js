@@ -112,11 +112,11 @@ export class MusicManager {
     }
 
     /**
-     * Set master volume.
+     * Set master volume. Non-finite values mute without interrupting playback.
      * @param {number} vol - Volume (0 to 1).
      */
     setVolume(vol) {
-        this.volume = Math.max(0, Math.min(1, vol));
+        this.volume = Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0;
         if (this.#fade) this.#applyFade(this.#fade);
         else if (this.currentTrack) this.currentTrack.volume = this.volume;
     }

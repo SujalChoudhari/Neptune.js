@@ -108,3 +108,25 @@ test("returning to a fading-out track cannot let the old fade stop it", ({ mock 
     assert.equal(music.tracks.town.volume, 0.25);
     assert.equal(music.tracks.dungeon.paused, true);
 });
+
+test("malformed music gain mutes without interrupting the crossfade or later playback", ({ mock }) => {
+    mock.timers.enable({ apis: ["setInterval"] });
+    const music = new AudioMixer().music;
+    music.addTrack("town", "town.wav");
+    music.addTrack("dungeon", "dungeon.wav");
+    music.setVolume(NaN);
+    music.play("town");
+    assert.equal(music.tracks.town.volume, 0);
+    music.setVolume(0.6);
+    music.play("dungeon");
+    for (let i = 0; i < 5; i++) mock.timers.tick(50);
+    music.setVolume(NaN);
+    assert.deepEqual(Object.values(music.tracks).map(track => track.volume), [0, 0]);
+    for (let i = 0; i < 5; i++) mock.timers.tick(50);
+    music.setVolume(0.8);
+    assert.deepEqual(Object.values(music.tracks).map(track => track.volume), [0.4, 0.4]);
+    for (let i = 0; i < 10; i++) mock.timers.tick(50);
+    assert.equal(music.tracks.dungeon.volume, 0.8);
+    assert.equal(music.tracks.town.paused, true);
+    music.stop();
+});
