@@ -38,7 +38,11 @@ export class MusicManager {
             return;
         }
 
-        if (this.currentTrack === newTrack) return;
+        if (this.currentTrack === newTrack) {
+            // A browser may reject playback before a user gesture; let a later request retry.
+            if (newTrack.paused) newTrack.play().catch(() => { });
+            return;
+        }
         this.#cancelFade();
 
         if (crossfade && this.currentTrack) {

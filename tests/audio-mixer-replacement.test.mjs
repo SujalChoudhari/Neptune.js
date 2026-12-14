@@ -130,3 +130,26 @@ test("malformed music gain mutes without interrupting the crossfade or later pla
     assert.equal(music.tracks.town.paused, true);
     music.stop();
 });
+
+test("replaying the same track retries browser-rejected playback without restarting an active track", async () => {
+    const mixer = new AudioMixer();
+    mixer.addMusic("town", "town.wav");
+    const track = mixer.music.tracks.town;
+    let attempts = 0;
+    track.play = async function () {
+        if (++attempts === 1) throw new Error("Browser rejected playback");
+        this.paused = false;
+    };
+    mixer.playMusic("town");
+    await Promise.resolve();
+    assert.equal(track.paused, true);
+    assert.equal(mixer.music.currentTrack, track);
+    mixer.playMusic("town");
+    assert.equal(track.paused, false);
+    assert.equal(track.volume, 0.5);
+    track.currentTime = 8;
+    mixer.playMusic("town");
+    assert.equal(attempts, 2);
+    assert.equal(track.currentTime, 8);
+    mixer.stopMusic();
+});
