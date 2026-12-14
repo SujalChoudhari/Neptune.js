@@ -1,23 +1,36 @@
 # User Inputs Management with KeyboardInput, MouseInput, and TouchInput
 
-## Introduction
+## Move the first sprite with the keyboard
 
-In your application, user input is crucial for interaction. The `KeyboardInput`, `MouseInput`, and `TouchInput` classes are designed to help you manage various input events. These classes provide static methods to check for input states and retrieve relevant information.
+Start with the `my-game/` folder from [Step by Step](tutorial-02-Step%20by%20step.html). Keep the same HTML, platform and local server. In `my-game/main.js`, replace the import line with:
 
-## KeyboardInput
-
-The `KeyboardInput` class provides methods to handle keyboard input events.
-
-### Methods:
-
-- `static IsKeyDown(keyCode)`: Checks if a specific key is currently pressed.
-- `static GetSpecialKeyPressed()`: Returns a keycode for a special key that is currently pressed.
-
-```javascript
-if (KeyboardInput.IsKeyDown(KeyboardInput.KEY_CODE.SPACE)) {
-    // Perform action while SPACE key is pressed.
-}
+```js
+import { application, Behaviour, Color, Entity, KeyboardInput, Scene, Shape, Sprite, Transform, Vector2 } from "../src/neptune.js";
 ```
+
+Insert this block just above `scene.AddChild(player)`:
+
+```js
+const movement = new Behaviour("Walk");
+const playerTransform = player.GetComponent(Transform);
+
+movement.Update = (dt) => {
+    const { A, D } = KeyboardInput.KEY_CODE;
+    const left = Number(KeyboardInput.IsKeyDown(A));
+    const right = Number(KeyboardInput.IsKeyDown(D));
+    playerTransform.position.x += (right - left) * 3 * dt;
+};
+
+player.AddComponent(movement);
+```
+
+Reload [your game](http://127.0.0.1:8000/my-game/), click **Play Game**, then hold **A** or **D** to move left or right. Release the key to stop. The platform stays put because only the player has this behaviour.
+
+`Update` receives the time step in seconds, so multiplying by `dt` gives movement at three world units per second rather than three units per frame. This example moves the transform directly; it does not add collision or gravity.
+
+### Keyboard states
+
+Use `IsKeyDown` for held actions like walking, and `IsKeyPressed` or `IsKeyReleased` for actions that should happen once when a key goes down or up. See the [KeyboardInput reference](KeyboardInput.html) for more.
 
 ## MouseInput
 
@@ -62,46 +75,3 @@ for (let i = 0; i < touchCount; i++) {
     }
 }
 ```
-
-## Using Behaviours
-
-For efficient event handling, consider using the **Behaviour** pattern. A **Behaviour** is a component that encapsulates certain functionality and can be attached to entities.
-
-Example of a KeyboardInputBehaviour:
-
-```javascript
-class KeyboardInputBehaviour extends Behaviour {
-    constructor(){
-        super();
-        this.Update = () =>{
-        if (KeyboardInput.IsKeyDown(KeyboardInput.KEY_CODE.ENTER)) {
-            // Execute action on ENTER key press.
-        }
-    }
-    }
-}
-
-const keyboardInputBehaviour = new KeyboardInputBehaviour();
-
-// Add this Component to an Entity to handle keyboard input events for that Entity.
-
-//          OR
-
-const keyboardInputBehaviour = new Behaviour();
-someEntityBehaviour.Update = function() {
-    if (KeyboardInput.IsKeyDown(KeyboardInput.KEY_CODE.ENTER)) {
-        // Execute action on ENTER key press.
-    }
-}
-
-// Add this `someEntityBehaviour` to an Entity to handle keyboard input events for that Entity.
-
-```
-
-Attach the `KeyboardInputBehaviour` to an entity to handle keyboard input events. Similarly, you can create behaviours for your all types of logical needs.
-
-Remember to add the appropriate behaviours to entities in your scenes to enable input handling.
-
-## Conclusion
-
-With the `KeyboardInput`, `MouseInput`, and `TouchInput` classes, you can easily manage user inputs in your application. Utilize the provided methods and consider using Behaviours for efficient event handling.

@@ -43,4 +43,4 @@ application.clearColor = Color.FromHex(0x17212b);
 
 Reload [http://127.0.0.1:8000/my-game/](http://127.0.0.1:8000/my-game/) and click **Play Game**. The wanderer should appear above a green rectangle. Change only the player's position to `new Vector2(6, 4)`, then reload and click **Play Game** again. The player moves right; the platform stays in place.
 
-For another runnable example, see [how First Game is put together](https://github.com/SujalChoudhari/Neptune.js/blob/main/docs/tutorials/first-game.md).
+Next: [move the sprite with keyboard input](tutorial-05-Inputs.html). For another runnable example, see [how First Game is put together](https://github.com/SujalChoudhari/Neptune.js/blob/main/docs/tutorials/first-game.md).
