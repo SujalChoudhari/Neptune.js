@@ -171,14 +171,14 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     const annex = 'scenes/Interior/Foxglove Annex.scene';
     const floor = 'maps/Interior/Foxglove Floor.map';
     const floorUrl = './maps/Interior/Foxglove%20Floor.map';
+    const tilesetUrl = './assets/Town%20Floor.png';
+    const map = tileset => ({ width: 1, height: 1, tileSize: 32, columns: 6, tileset, data: [1] });
     for (const folder of ['scenes/Interior', 'maps/Interior', 'assets', 'scripts']) {
         await mkdir(join(root, folder), { recursive: true });
     }
     await mkdir(host);
-    await copyFile(new URL('../examples/emberfall/assets/wanderer-rest.png', import.meta.url), join(root, 'assets/tile.png'));
-    await writeFile(join(root, floor), JSON.stringify({
-        width: 1, height: 1, tileSize: 32, columns: 6, tileset: 'assets/tile.png', data: [1]
-    }));
+    await copyFile(new URL('../examples/emberfall/assets/wanderer-rest.png', import.meta.url), join(root, 'assets/Town Floor.png'));
+    await writeFile(join(root, floor), JSON.stringify(map(tilesetUrl)));
     const manifest = join(root, 'Village.npt');
     await writeFile(manifest, JSON.stringify({ type: 'project', schemaVersion: 1, name: 'My Village', mainScene: main, scenes: [] }));
     function fixtures() {
@@ -267,6 +267,14 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     await save(annex, room);
     await noExport('Wrong tilemap directory case', /Foxglove Annex\.scene.*Annex Floor.*Maps\/Interior\/Foxglove Floor\.map.*not included/);
     floorLayer.src = { type: 'tilemap', path: floorUrl };
+    await save(annex, room);
+    await writeFile(join(root, floor), JSON.stringify(map('./assets/town%20Floor.png')));
+    await noExport('Wrong tileset case', /Foxglove Annex\.scene.*Annex Floor.*Foxglove Floor\.map.*town%20Floor\.png.*spelling and case/);
+    await writeFile(join(root, floor), '{invalid');
+    await noExport('Invalid map JSON', /Foxglove Annex\.scene.*Annex Floor.*Foxglove Floor\.map.*JSON/);
+    await writeFile(join(root, floor), ' '.repeat(8 * 1024 * 1024 + 1));
+    await noExport('Oversize map', /Foxglove Annex\.scene.*Annex Floor.*Foxglove Floor\.map.*8 MiB/);
+    await writeFile(join(root, floor), JSON.stringify(map({ type: 'tileset', path: tilesetUrl })));
     square.layers = [{ type: 'tilemap', src: floor }];
     await save(main, square);
     await save(annex, room);
@@ -308,6 +316,10 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     assert.equal(await tile(floor), 0, 'main scene loaded its plain path tilemap');
     await walkTo('annex');
     assert.equal(await tile(floorUrl), 0, 'annex loaded the object reference and registered its tile data');
+    await page.waitForFunction(key => {
+        const tileset = window.game.scene.navigationTilemaps.get(key)?.tileset;
+        return tileset?.loaded && tileset.image.naturalWidth > 0;
+    }, floorUrl);
     const arrival = await read();
     assert.equal(arrival.y, 3);
     assert.ok(arrival.x >= 4 && arrival.x < 4.4);
@@ -317,7 +329,8 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     assert.ok(returned.x >= 1 && returned.x < 1.4);
     assert.ok(seen.includes(base + 'scenes/Interior/Foxglove%20Annex.scene'));
     assert.ok(seen.includes(base + 'maps/Interior/Foxglove%20Floor.map'));
-    assert.ok(seen.includes(base + 'assets/tile.png'));
+    assert.ok(seen.includes(base + 'assets/Town%20Floor.png'));
+    assert.ok(!seen.some(pathname => pathname.includes('object%20Object')), 'object tileset references must not cause a stray request');
     assert.ok(seen.every(pathname => pathname.startsWith(base)), `no request outside the isolated static game: ${seen}`);
     assert.deepEqual(errors, []);
 });

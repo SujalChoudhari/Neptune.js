@@ -10,7 +10,7 @@ export function BrowserExportCheck() {
 }
 
 function ProjectCheck() {
-    const { readProject, readScene, scanSavedFiles } = useFileSystem()
+    const { readProject, readScene, readFile, scanSavedFiles } = useFileSystem()
     const run = useRef<AbortController | null>(null)
     const [checking, setChecking] = useState(false)
     const [result, setResult] = useState<Result | null>(null)
@@ -40,6 +40,9 @@ function ProjectCheck() {
             const scenes = await preflightBrowserExport(project.mainScene, included, path => {
                 signal.throwIfAborted()
                 return readScene(path)
+            }, path => {
+                signal.throwIfAborted()
+                return readFile(path)
             })
             if (!signal.aborted) setResult({ scenes })
         } catch (error) {
@@ -54,7 +57,7 @@ function ProjectCheck() {
 
     return (
         <div className="space-y-3">
-            <p>Checks the saved Main Scene, connected doors, local tilemaps and compiled scripts. Save your changes before running the check. No files are written.</p>
+            <p>Checks the saved Main Scene, connected doors, local tilemaps and their tileset images, and compiled scripts. Save your changes before running the check. No files are written.</p>
             <ThemedMenuButton disabled={checking} onClick={() => void check()}>
                 {checking ? "Checking…" : "Run check"}
             </ThemedMenuButton>

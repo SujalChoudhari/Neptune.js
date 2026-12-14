@@ -180,7 +180,7 @@ export class SceneLoader {
             const cols = map.width;
             const tileSize = map.tileSize === undefined ? 64 : map.tileSize;
             const tileset = map.tileset;
-            assertResourceReference(tileset, "tileset", `${path}.tileset`);
+            const tilesetPath = getResourceReferenceTarget(tileset, "tileset", `${path}.tileset`);
             if (!Number.isFinite(tileSize) || tileSize <= 0) {
                 throw new ResourceReferenceError("tileset", tileset, `${path}.tileSize`, "tile size must be a positive number", "a tileset with a positive tileSize");
             }
@@ -196,7 +196,7 @@ export class SceneLoader {
             }
 
             const height = map.height ?? Math.ceil(data.length / cols);
-            const navigationMap = new Tilemap(new Tileset(tileset, tileSize, tileSize), cols, height);
+            const navigationMap = new Tilemap(new Tileset(tilesetPath, tileSize, tileSize), cols, height);
             navigationMap.data = Array.from({ length: cols * height }, (_, index) => {
                 const tileId = data[index] ?? 0;
                 return tileId === 0 ? -1 : tileId - 1;
@@ -294,7 +294,7 @@ export class SceneLoader {
                 const tx = (tid % texCols) * tileSize;
                 const ty = Math.floor(tid / texCols) * tileSize;
 
-                const sprite = ComponentRegistry.create("Sprite", tileset);
+                const sprite = ComponentRegistry.create("Sprite", tilesetPath);
                 sprite.width = 1; // 1 Unit wide
                 sprite.height = 1; // 1 Unit high
 
@@ -306,7 +306,7 @@ export class SceneLoader {
                 // We should expose a setter or set it directly.
                 // For now, access _properties directly since we are "Engine-side" or rely on deserialize.
                 sprite.deserialize({
-                    path: tileset,
+                    path: tilesetPath,
                     width: 1,
                     height: 1,
                     sourceRect: { x: tx, y: ty, width: tileSize, height: tileSize }

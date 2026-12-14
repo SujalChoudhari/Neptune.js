@@ -1,8 +1,9 @@
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createReadStream } from 'node:fs';
 import { buildProjectLauncher } from './project-export-launcher.mjs';
 import { Storage } from '../src/core/storage.js';
-import { runtimeLayout, preflightBrowserExport } from './project-export-preflight.mjs';
+import { runtimeLayout, preflightBrowserExport, MAX_EXPORT_MAP_BYTES } from './project-export-preflight.mjs';
 
 function within(root, target) {
     const rel = path.relative(root, target);
@@ -50,8 +51,16 @@ async function exportProject(manifestArgument, destinationArgument) {
     for (const [folder, suffixes] of Object.entries(runtimeLayout)) {
         await collectFiles(source, folder, suffixes, collected);
     }
-    await preflightBrowserExport(mainScene, collected, async relative =>
-        JSON.parse(await readFile(path.join(source, relative), 'utf8')));
+    await preflightBrowserExport(mainScene, collected,
+        async relative => JSON.parse(await readFile(path.join(source, relative), 'utf8')),
+        async relative => {
+            const chunks = [];
+            const stream = createReadStream(path.join(source, relative), { end: MAX_EXPORT_MAP_BYTES });
+            for await (const chunk of stream) chunks.push(chunk);
+            const bytes = Buffer.concat(chunks);
+            if (bytes.length > MAX_EXPORT_MAP_BYTES) throw new Error('saved map exceeds the 8 MiB preflight limit');
+            return bytes.toString('utf8');
+        });
 
     const launcher = await buildProjectLauncher();
     await mkdir(destination);

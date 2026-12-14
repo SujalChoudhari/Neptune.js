@@ -55,6 +55,26 @@ function assertAuthoredObjects(scene) {
 }
 
 const MAX_REACHABLE_SCENES = 256;
+const MAX_REACHABLE_MAPS = 256;
+export const MAX_EXPORT_MAP_BYTES = 8 * 1024 * 1024;
+const exportBase = new URL('https://export.invalid/game/');
+
+function findExportReference(target, root, kind, location, collected) {
+    if (!(root === 'maps' ? /^(?:\.\/)*maps\//i : /^(?:\.\/)*assets\//i).test(target)) return null;
+    let relative;
+    try {
+        const pathname = decodeURIComponent(new URL(target, exportBase).pathname);
+        relative = pathname.startsWith(exportBase.pathname) ? pathname.slice(exportBase.pathname.length) : '';
+    } catch (error) {
+        throw new Error(`${location}: invalid ${kind} path "${target}"`, { cause: error });
+    }
+    if (!relative.startsWith(root + '/') ||
+        (kind === 'tileset' && !/\.(png|jpe?g|webp|svg)$/i.test(relative)) ||
+        !collected.has(relative)) {
+        throw new Error(`${location}: ${kind} "${target}" is not included in the export. Check spelling and case.`);
+    }
+    return relative;
+}
 
 function isScenePath(value) {
     return typeof value === 'string' && value === value.trim() && !/[:\\?#%\x00-\x1f]/.test(value) &&
@@ -75,28 +95,40 @@ function validateModule(component, collected, location) {
     }
 }
 
-/** Check only explicit project-local map layers; other resource schemes are outside this pass. */
-function validateTilemapLayers(scene, scenePath, collected) {
-    const base = new URL('https://export.invalid/game/');
-    for (const [index, layer] of (Array.isArray(scene.layers) ? scene.layers : []).entries()) {
-        if (layer.type !== 'tilemap') continue;
-        const location = `${scenePath}: layers[${index}]${layer.name ? ` "${layer.name}"` : ''}`;
-        const target = getResourceReferenceTarget(layer.src, 'tilemap', `${location}.src`);
-        if (!/^(?:\.\/)*maps\//i.test(target)) continue;
-        let pathname;
-        try {
-            pathname = decodeURIComponent(new URL(target, base).pathname);
-        } catch (error) {
-            throw new Error(`${location}: invalid tilemap path "${target}"`, { cause: error });
-        }
-        if (!pathname.startsWith(base.pathname) || !collected.has(pathname.slice(base.pathname.length))) {
-            throw new Error(`${location}: tilemap "${target}" is not included in the export. Check spelling and case.`);
+/** Inspect the saved scene graph using caller-provided exact-case inventory and readers. */
+export async function preflightBrowserExport(mainScene, collected, readSavedScene, readSavedMap) {
+    const checkedMaps = new Set();
+
+    async function checkTilemapLayers(scene, scenePath) {
+        for (const [index, layer] of (Array.isArray(scene.layers) ? scene.layers : []).entries()) {
+            if (layer.type !== 'tilemap') continue;
+            const location = `${scenePath}: layers[${index}]${layer.name ? ` "${layer.name}"` : ''}`;
+            const target = getResourceReferenceTarget(layer.src, 'tilemap', `${location}.src`);
+            const mapPath = findExportReference(target, 'maps', 'tilemap', location, collected);
+            if (!mapPath || checkedMaps.has(mapPath)) continue;
+            if (checkedMaps.size >= MAX_REACHABLE_MAPS) {
+                throw new Error(`${location}: cannot preflight more than ${MAX_REACHABLE_MAPS} distinct local tilemaps`);
+            }
+
+            const mapLocation = `${location} → ${mapPath}`;
+            let map;
+            try {
+                const text = await readSavedMap(mapPath);
+                if (typeof text !== 'string') throw new Error('could not read the saved map');
+                if (text.length > MAX_EXPORT_MAP_BYTES || new TextEncoder().encode(text).length > MAX_EXPORT_MAP_BYTES) {
+                    throw new Error('saved map exceeds the 8 MiB preflight limit');
+                }
+                map = JSON.parse(text);
+                if (!record(map)) throw new Error('expected a JSON object');
+            } catch (error) {
+                throw new Error(`${mapLocation}: ${error.message}`, { cause: error });
+            }
+            const image = getResourceReferenceTarget(map.tileset, 'tileset', `${mapLocation}.tileset`);
+            findExportReference(image, 'assets', 'tileset', mapLocation, collected);
+            checkedMaps.add(mapPath);
         }
     }
-}
 
-/** Inspect the saved scene graph using a caller-provided exact-case file inventory and reader. */
-export async function preflightBrowserExport(mainScene, collected, readSavedScene) {
     if (!isScenePath(mainScene)) {
         throw new Error('Set mainScene to a project-relative .scene or .scn file under scenes/');
     }
@@ -135,7 +167,7 @@ export async function preflightBrowserExport(mainScene, collected, readSavedScen
     await readScene(mainScene);
     for (let i = 0; i < pending.length; i++) {
         const { scene, scenePath, stableId } = pending[i];
-        validateTilemapLayers(scene, scenePath, collected);
+        await checkTilemapLayers(scene, scenePath);
         for (const { entity, active, components } of walkSceneObjects(scene)) {
             const location = `${scenePath}: entity "${entity.name || entity.id || 'Entity'}"`;
             for (const component of components) {

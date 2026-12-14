@@ -83,7 +83,8 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
                 "scripts/walker.js": { id: "scripts/walker.js", parentId: "scripts", name: "walker.js", type: "script", children: [] },
                 ...(window.__files["maps/Annex.map"] ? {
                     maps: { id: "maps", parentId: "root", name: "maps", type: "folder", children: ["maps/Annex.map"] },
-                    "maps/Annex.map": { id: "maps/Annex.map", parentId: "maps", name: "Annex.map", type: "map", children: [] }
+                    "maps/Annex.map": { id: "maps/Annex.map", parentId: "maps", name: "Annex.map", type: "map", children: [] },
+                    "assets/Floor.png": { id: "assets/Floor.png", parentId: "assets", name: "Floor.png", type: "image", children: [] }
                 } : {})
             };
             if (command === "read_project") return JSON.stringify(window.__files["project.npt"]);
@@ -380,7 +381,7 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
         const door = window.__files["scenes/annex.scene"].entities.find(entity => entity.id === "annex-return");
         door.components.find(component => component.type === "SceneTransition").props.targetScene = "scenes/main.scene";
         window.__files["scenes/annex.scene"].layers = [{ type: "tilemap", name: "Annex Floor", src: "maps/annex.map" }];
-        window.__files["maps/Annex.map"] = { width: 1, height: 1, tileset: "assets/tile.png", data: [1] };
+        window.__files["maps/Annex.map"] = { width: 1, height: 1, tileset: "assets/floor.png", data: [1] };
     });
     const beforeMapCheck = await page.evaluate(() => JSON.stringify(window.__files));
     await page.getByRole("button", { name: "Run check" }).click();
@@ -388,6 +389,12 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     assert.equal(await page.evaluate(() => JSON.stringify(window.__files)), beforeMapCheck);
     await page.evaluate(() => {
         window.__files["scenes/annex.scene"].layers[0].src = "maps/Annex.map";
+    });
+    await page.getByRole("button", { name: "Run check" }).click();
+    await page.getByRole("alert").filter({ hasText: /annex\.scene.*Annex Floor.*Annex\.map.*assets\/floor\.png.*spelling and case/ }).waitFor();
+    await page.evaluate(() => {
+        window.__files["maps/Annex.map"].tileset = "assets/Floor.png";
+        window.__files["scenes/main.scene"].layers = [{ type: "tilemap", src: "./maps/Annex.map" }];
         window.__nativeCalls.length = 0;
     });
     const afterMapRepair = await page.evaluate(() => JSON.stringify(window.__files));
@@ -398,6 +405,9 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     assert.deepEqual(preflightCalls.filter(call => call.command === "read_scene").map(call => call.args.path), [
         "scenes/main.scene", "scenes/annex.scene"
     ]);
+    assert.deepEqual(preflightCalls.filter(call => call.command === "read_file").map(call => call.args.path), [
+        "maps/Annex.map"
+    ], "shared map is read once per check");
     assert.ok(preflightCalls.every(call => !/write|export/.test(call.command)), JSON.stringify(preflightCalls));
     await page.getByRole("button", { name: "Close", exact: true }).click();
     assert.deepEqual(errors, [], `unexpected browser errors: ${errors.join("; ")}`);

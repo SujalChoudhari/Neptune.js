@@ -688,3 +688,17 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 - **Claim:** December 14, 2026 IST, Nish. Shared CLI and Triton checks against the export inventory; no runtime or native changes.
 - **Contract:** Check explicit project-local tilemap layers under `maps/` in each reachable saved scene. Resolve the same string/object target the runtime uses and preserve exact filename case in the inventory. Name the saved scene, layer and reference when no copied file matches. Do not check unrelated draft scenes or claim to validate map contents, nested tilesets, remote references or script-created assets.
 - **Acceptance:** An incorrectly cased map referenced by an annex fails before CLI output or editor writes. After the path is fixed, the standalone export loads tile data and supports ordinary-input travel both ways on a static subdirectory host.
+
+### Active increment: SHIP-01 / QA-01 saved tileset preflight
+
+Scope: Check exact-case project-local `assets/` tileset image references in saved
+`maps/` tilemaps belonging to reachable scenes. Like the browser loader, resolve
+these references relative to the exported game, not relative to the map file.
+Read each map at most once per check, limit the number of maps and the size of
+each JSON payload, and name the scene, layer, map and image when a reference
+fails. No asset decoding, external URL checks, or inspection of runtime-created
+maps. Keep the editor check read-only using its existing selected-project reader.
+
+Files: shared export preflight and its CLI/editor adapters, runtime tilemap
+loading, and the existing standalone-export and Triton inspector regressions.
+Verify both failure before output and corrected loading at an isolated static URL.
