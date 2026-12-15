@@ -1,83 +1,30 @@
-# Creating Scripts with Behaviour and Global
+# Attach a script to an entity
 
-## Introduction
+Start with the `my-game/` folder from [Inputs](tutorial-05-Inputs.html). Keep the same HTML, imports, platform and local server. Your player already has a `Walk` behaviour. Add a second one that returns the player to its starting horizontal position when you press **R**.
 
-In your application, scripts play a vital role in defining behaviors, interactions, and global functionalities.
-Neptune provides two classes, `Behaviour` and `Global`, to help you create and manage scripts.
+## Give the player a reset action
 
-## Behaviour
+In `my-game/main.js`, insert this block after `player.AddComponent(movement)` and before `scene.AddChild(player)`:
 
-A `Behaviour` is a type of script that is attached to an entity and can be used to define specific behaviors or actions. 
-It extends the `Script` class and offers an `Init` function that is called when the behavior is created and an `Update` function that is called every frame.
+```js
+const startingX = playerTransform.position.x;
+const resetPosition = new Behaviour("Reset Position");
 
-### Example:
-
-```javascript
-
-// Create a new Behaviour
-class MyBehaviour extends Behaviour {
-    constructor() {
-        super("My Behaviour", () => {
-            console.log("Behaviour Created");
-        }, () => {
-            console.log("Behaviour Updated");
-        });
+resetPosition.Update = () => {
+    if (KeyboardInput.IsKeyPressed(KeyboardInput.KEY_CODE.R)) {
+        playerTransform.position.x = startingX;
     }
-}
+};
 
-// Instantiate the Behaviour
-new MyBehaviour();
-// Now MyBehaviour is a reuesable component that can be attached to any entity.
-
-// You can also create unique/lambda behaviours for convenience.
-const myBehaviour = new Behaviour("My Behaviour", () => {
-    console.log("Behaviour Created");
-}, () => {
-    console.log("Behaviour Updated");
-});
-
-// Attach the behaviour to an entity. Note cannot attach the same behaviour to multiple entities.
-
+player.AddComponent(resetPosition);
 ```
 
-## Global
+`startingX` captures the value before the player starts moving. `Update` checks for a fresh key press on each simulation tick. Unlike `IsKeyDown`, `IsKeyPressed` does not keep firing while the key is held. The final line attaches this behaviour to the player; the platform has neither behaviour.
 
-A `Global` script is attached to the global scope (window) and allows you to create and access global variables or functionalities. 
-It extends the `Script` class.
+Reload [your game](http://127.0.0.1:8000/my-game/) and click **Play Game**. Hold **D** to move right, let go, then tap **R**. The sprite should pop back to its starting position. If you keep **R** held and then hold **D**, the sprite should move again. The platform stays still in both cases.
 
-### Example:
+## Which script belongs where?
 
-```javascript
-// Import the necessary classes
-
-// Create a new Global
-class MyGlobal extends Global {
-    constructor() {
-        super();
-        this.myVariable = 0;
-    }
-}
-
-// Instantiate the Global
-new MyGlobal();
-
-// Access the global variable
-console.log(window.MyGlobal.myVariable);
-```
-
-## Using Behaviour and Global
-
-To effectively use `Behaviour` and `Global` in your application, follow these steps:
-
-1. **Create Your Script Class**: Create a new class that extends `Behaviour` or `Global`. Define the necessary functions and properties for your script.
-
-2. **Instantiate Your Script**: Instantiate your script class to create instances of the behavior or global functionality.
-
-3. **Access Behavior (Optional)**: If using a `Behaviour`, you can attach it to an entity in your scene to define specific behaviors for that entity.
-
-4. **Access Global (Optional)**: If using a `Global`, you can access the global variables or functionalities from the window object.
-
-## Conclusion
-
-With the `Behaviour` and `Global` classes, you can easily create scripts to define behaviors, interactions, and global functionalities in your application.
- Utilize the provided examples to create and manage your own scripts effectively.
+- [Behaviour](Behaviour_Behaviour.html) is a component you attach to an entity in code. If you want the same logic on another entity, give it a new behaviour instance.
+- [ProjectBehaviour](ProjectBehaviour.html) is a component stored in a saved project scene. Its settings point to a project-local JavaScript module under `scripts/`. The inline callbacks in this lesson are part of `main.js`; they are not saved as a project module.
+- [Global](Global_.html) registers an instance on the browser’s `window` by its class name. It is not needed for this lesson, where both scripts belong on the player.

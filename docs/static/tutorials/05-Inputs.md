@@ -32,6 +32,8 @@ Reload [your game](http://127.0.0.1:8000/my-game/), click **Play Game**, then ho
 
 Use `IsKeyDown` for held actions like walking, and `IsKeyPressed` or `IsKeyReleased` for actions that should happen once when a key goes down or up. See the [KeyboardInput reference](KeyboardInput.html) for more.
 
+Next: [attach a second behaviour and reset the sprite with R](tutorial-06-Scripts.html).
+
 ## MouseInput
 
 The `MouseInput` class allows you to manage mouse input events.
