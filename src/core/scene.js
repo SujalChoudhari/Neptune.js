@@ -89,6 +89,10 @@ export function assertResourceReference(value, kind, sourceLocation = kind) {
     return value[target].trim();
 }
 
+export function getSerializedSpriteReference(props) {
+    return props?.path ?? props?.texture ?? props?.asset ?? props?.reference;
+}
+
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
 function validateComponentReferences(component, sourceLocation) {
@@ -104,7 +108,7 @@ function validateComponentReferences(component, sourceLocation) {
     }
 
     if (componentType === "sprite") {
-        assertResourceReference(props.path ?? props.texture ?? props.asset ?? props.reference,
+        assertResourceReference(getSerializedSpriteReference(props),
             "sprite", `${propsLocation}.path`);
     } else if (componentType === "sound" || componentType === "soundpool" || componentType === "audio") {
         assertResourceReference(props.src ?? props.path ?? props.audio ?? props.asset ?? props.reference,

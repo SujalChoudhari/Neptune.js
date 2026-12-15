@@ -1,4 +1,4 @@
-import { getResourceReferenceTarget } from '../src/core/scene.js';
+import { getResourceReferenceTarget, getSerializedSpriteReference } from '../src/core/scene.js';
 import { SceneLoader } from '../src/core/sceneLoader.js';
 import { inspectDestinationMarkers, walkSceneObjects } from '../src/core/sceneObjectData.js';
 import { validateProjectModulePath } from '../src/scripts/projectBehaviour.js';
@@ -172,6 +172,10 @@ export async function preflightBrowserExport(mainScene, collected, readSavedScen
             const location = `${scenePath}: entity "${entity.name || entity.id || 'Entity'}"`;
             for (const component of components) {
                 if (component?.type === 'ProjectBehaviour') validateModule(component, collected, location);
+                if (component?.type === 'Sprite') {
+                    const image = getResourceReferenceTarget(getSerializedSpriteReference(component.props), 'sprite', location);
+                    findExportReference(image, 'assets', 'sprite image', location, collected);
+                }
                 if (!active || component?.type !== 'SceneTransition') continue;
                 const { targetScene = '', spawnPoint = '' } = component.props ?? {};
                 if (targetScene === '') continue; // An unconfigured door is not an edge.

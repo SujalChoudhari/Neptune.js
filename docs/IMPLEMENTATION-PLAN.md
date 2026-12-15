@@ -702,3 +702,16 @@ maps. Keep the editor check read-only using its existing selected-project reader
 Files: shared export preflight and its CLI/editor adapters, runtime tilemap
 loading, and the existing standalone-export and Triton inspector regressions.
 Verify both failure before output and corrected loading at an isolated static URL.
+
+### SHIP-01 / QA-01: Preflight local sprite images
+
+- **Increment:** CLI and Triton check saved Sprite references under `assets/`
+  against the exact-case export inventory in Main and reachable scenes.
+  A wrong-case path on a nested entity names the scene and entity before output.
+- **Related fix:** Construct sprites with the normalized resource target so an
+  object-form texture reference loads the image rather than requesting
+  `[object Object]`. Keep the serialized path and legacy aliases unchanged.
+- **Acceptance:** Repair the authored path, then load the image after traversing
+  to the annex in an isolated static export. The Triton toolbar checks the same
+  saved scene without writing it. External images, runtime-created references,
+  native Windows and the independent creator gate remain outside this check.

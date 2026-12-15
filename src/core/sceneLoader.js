@@ -4,6 +4,7 @@ import {
     ResourceReferenceError,
     assertResourceReference,
     getResourceReferenceTarget,
+    getSerializedSpriteReference,
     validateSceneResourceReferences
 } from "./scene.js";
 import { Entity } from "./entity.js";
@@ -364,7 +365,7 @@ export class SceneLoader {
                 }
                 const componentProps = compData.props;
                 const component = compData.type.toLowerCase() === "sprite"
-                    ? ComponentRegistry.create(compData.type, componentProps?.path ?? componentProps?.texture ?? componentProps?.asset ?? componentProps?.reference)
+                    ? ComponentRegistry.create(compData.type, getSerializedSpriteReference(componentProps))
                     : ComponentRegistry.create(compData.type);
                 if (!component) {
                     console.warn(`SceneLoader: Unknown component type '${compData.type}' for entity '${entity.name}'`);

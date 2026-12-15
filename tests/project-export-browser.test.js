@@ -178,6 +178,7 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     }
     await mkdir(host);
     await copyFile(new URL('../examples/emberfall/assets/wanderer-rest.png', import.meta.url), join(root, 'assets/Town Floor.png'));
+    await copyFile(join(root, 'assets/Town Floor.png'), join(root, 'assets/Annex Lamp.png'));
     await writeFile(join(root, floor), JSON.stringify(map(tilesetUrl)));
     const manifest = join(root, 'Village.npt');
     await writeFile(manifest, JSON.stringify({ type: 'project', schemaVersion: 1, name: 'My Village', mainScene: main, scenes: [] }));
@@ -275,6 +276,15 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     await writeFile(join(root, floor), ' '.repeat(8 * 1024 * 1024 + 1));
     await noExport('Oversize map', /Foxglove Annex\.scene.*Annex Floor.*Foxglove Floor\.map.*8 MiB/);
     await writeFile(join(root, floor), JSON.stringify(map({ type: 'tileset', path: tilesetUrl })));
+    const lamp = {
+        type: 'Sprite', props: { texture: { type: 'sprite', path: './assets/annex%20Lamp.png' } }
+    };
+    objects[0].children.push({
+        id: 'lamp-sign', name: 'Lamp sign', transform: { pos: { x: 0, y: 0 } }, components: [lamp]
+    });
+    await save(annex, room);
+    await noExport('Wrong sprite case', /Foxglove Annex\.scene.*Lamp sign.*sprite image.*annex%20Lamp\.png.*spelling and case/);
+    lamp.props.texture.path = './assets/Annex%20Lamp.png';
     square.layers = [{ type: 'tilemap', src: floor }];
     await save(main, square);
     await save(annex, room);
@@ -314,7 +324,10 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     assert.deepEqual(await read(), { id: 'square', x: 1, y: 2 });
     const tile = source => page.evaluate(key => window.game.scene.navigationTilemaps.get(key)?.data[0], source);
     assert.equal(await tile(floor), 0, 'main scene loaded its plain path tilemap');
+    const lampImage = page.waitForResponse(response =>
+        response.url() === origin + base + 'assets/Annex%20Lamp.png' && response.ok());
     await walkTo('annex');
+    await lampImage;
     assert.equal(await tile(floorUrl), 0, 'annex loaded the object reference and registered its tile data');
     await page.waitForFunction(key => {
         const tileset = window.game.scene.navigationTilemaps.get(key)?.tileset;
