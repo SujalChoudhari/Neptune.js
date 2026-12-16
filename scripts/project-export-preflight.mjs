@@ -58,20 +58,24 @@ const MAX_REACHABLE_SCENES = 256;
 const MAX_REACHABLE_MAPS = 256;
 export const MAX_EXPORT_MAP_BYTES = 8 * 1024 * 1024;
 const exportBase = new URL('https://export.invalid/game/');
+const MAX_ASSET_DIAGNOSTICS = 20;
+const imageExtensions = /\.(png|jpe?g|webp|svg)$/i;
 
-function findExportReference(target, root, kind, location, collected) {
+function findExportReference(target, root, kind, location, collected, report) {
     if (!(root === 'maps' ? /^(?:\.\/)*maps\//i : /^(?:\.\/)*assets\//i).test(target)) return null;
     let relative;
     try {
         const pathname = decodeURIComponent(new URL(target, exportBase).pathname);
         relative = pathname.startsWith(exportBase.pathname) ? pathname.slice(exportBase.pathname.length) : '';
-    } catch (error) {
-        throw new Error(`${location}: invalid ${kind} path "${target}"`, { cause: error });
+    } catch {
+        report(`${location}: invalid ${kind} path "${target}"`);
+        return null;
     }
     if (!relative.startsWith(root + '/') ||
-        (kind === 'tileset' && !/\.(png|jpe?g|webp|svg)$/i.test(relative)) ||
+        (root === 'assets' && !imageExtensions.test(relative)) ||
         !collected.has(relative)) {
-        throw new Error(`${location}: ${kind} "${target}" is not included in the export. Check spelling and case.`);
+        report(`${location}: ${kind} "${target}" is not included in the export. Check file type, spelling and case.`);
+        return null;
     }
     return relative;
 }
@@ -98,13 +102,19 @@ function validateModule(component, collected, location) {
 /** Inspect the saved scene graph using caller-provided exact-case inventory and readers. */
 export async function preflightBrowserExport(mainScene, collected, readSavedScene, readSavedMap) {
     const checkedMaps = new Set();
+    const assetDiagnostics = [];
+    let assetIssueCount = 0;
+    const reportAssetIssue = message => {
+        assetIssueCount++;
+        if (assetDiagnostics.length < MAX_ASSET_DIAGNOSTICS) assetDiagnostics.push(message);
+    };
 
     async function checkTilemapLayers(scene, scenePath) {
         for (const [index, layer] of (Array.isArray(scene.layers) ? scene.layers : []).entries()) {
             if (layer.type !== 'tilemap') continue;
             const location = `${scenePath}: layers[${index}]${layer.name ? ` "${layer.name}"` : ''}`;
             const target = getResourceReferenceTarget(layer.src, 'tilemap', `${location}.src`);
-            const mapPath = findExportReference(target, 'maps', 'tilemap', location, collected);
+            const mapPath = findExportReference(target, 'maps', 'tilemap', location, collected, reportAssetIssue);
             if (!mapPath || checkedMaps.has(mapPath)) continue;
             if (checkedMaps.size >= MAX_REACHABLE_MAPS) {
                 throw new Error(`${location}: cannot preflight more than ${MAX_REACHABLE_MAPS} distinct local tilemaps`);
@@ -124,7 +134,7 @@ export async function preflightBrowserExport(mainScene, collected, readSavedScen
                 throw new Error(`${mapLocation}: ${error.message}`, { cause: error });
             }
             const image = getResourceReferenceTarget(map.tileset, 'tileset', `${mapLocation}.tileset`);
-            findExportReference(image, 'assets', 'tileset', mapLocation, collected);
+            findExportReference(image, 'assets', 'tileset', mapLocation, collected, reportAssetIssue);
             checkedMaps.add(mapPath);
         }
     }
@@ -174,7 +184,7 @@ export async function preflightBrowserExport(mainScene, collected, readSavedScen
                 if (component?.type === 'ProjectBehaviour') validateModule(component, collected, location);
                 if (component?.type === 'Sprite') {
                     const image = getResourceReferenceTarget(getSerializedSpriteReference(component.props), 'sprite', location);
-                    findExportReference(image, 'assets', 'sprite image', location, collected);
+                    findExportReference(image, 'assets', 'sprite image', location, collected, reportAssetIssue);
                 }
                 if (!active || component?.type !== 'SceneTransition') continue;
                 const { targetScene = '', spawnPoint = '' } = component.props ?? {};
@@ -208,6 +218,11 @@ export async function preflightBrowserExport(mainScene, collected, readSavedScen
                 if (!marker.names.length) throw new Error(`${reference} is inactive`);
             }
         }
+    }
+    if (assetIssueCount) {
+        const omitted = assetIssueCount - assetDiagnostics.length;
+        if (omitted) assetDiagnostics.push(`… and ${omitted} more asset ${omitted === 1 ? 'issue' : 'issues'}.`);
+        throw new Error([`Browser export has ${assetIssueCount} asset ${assetIssueCount === 1 ? 'issue' : 'issues'}:`, ...assetDiagnostics].join('\n'));
     }
     return entries.size;
 }

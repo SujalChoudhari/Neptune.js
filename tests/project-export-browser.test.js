@@ -284,6 +284,14 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     });
     await save(annex, room);
     await noExport('Wrong sprite case', /Foxglove Annex\.scene.*Lamp sign.*sprite image.*annex%20Lamp\.png.*spelling and case/);
+    floorLayer.src = 'maps/Interior/Missing.map';
+    await save(annex, room);
+    await noExport('Multiple missing assets', /2 asset issues:\s*[^\n]*Annex Floor.*Missing\.map[^\n]*\n[^\n]*Lamp sign.*annex%20Lamp\.png/);
+    floorLayer.src = { type: 'tilemap', path: floorUrl };
+    await writeFile(join(root, 'assets/Not An Image.json'), '{}');
+    lamp.props.texture.path = './assets/Not%20An%20Image.json';
+    await save(annex, room);
+    await noExport('Non-image Sprite target', /Lamp sign.*sprite image.*Not%20An%20Image\.json.*file type/);
     lamp.props.texture.path = './assets/Annex%20Lamp.png';
     square.layers = [{ type: 'tilemap', src: floor }];
     await save(main, square);
@@ -346,6 +354,24 @@ test('SHIP-01: linked scenes preflight before writing and playable exports trave
     assert.ok(!seen.some(pathname => pathname.includes('object%20Object')), 'object tileset references must not cause a stray request');
     assert.ok(seen.every(pathname => pathname.startsWith(base)), `no request outside the isolated static game: ${seen}`);
     assert.deepEqual(errors, []);
+});
+
+test('asset preflight caps displayed issues and still counts omitted references', async () => {
+    const { preflightBrowserExport } = await import('../scripts/project-export-preflight.mjs');
+    const main = 'scenes/Test.scene';
+    const scene = {
+        type: 'scene', schemaVersion: 1, id: 'main',
+        entities: Array.from({ length: 21 }, (_, index) => ({
+            id: `e-${index}`, name: `Sign ${index}`,
+            components: [{ type: 'Sprite', props: { path: `assets/image-${index}.png` } }]
+        }))
+    };
+    await assert.rejects(
+        preflightBrowserExport(main, new Set([main]), async () => scene),
+        ({ message }) => message.split('\n').length === 22 &&
+            /21 asset issues/.test(message) && /Sign 19/.test(message) &&
+            !/Sign 20/.test(message) && /1 more asset issue\./.test(message)
+    );
 });
 
 test('preflight stops cleanly when the reachable scene budget is exhausted', async t => {

@@ -393,8 +393,6 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     await page.getByRole("button", { name: "Run check" }).click();
     await page.getByRole("alert").filter({ hasText: /annex\.scene.*Annex Floor.*Annex\.map.*assets\/floor\.png.*spelling and case/ }).waitFor();
     await page.evaluate(() => {
-        window.__files["maps/Annex.map"].tileset = "assets/Floor.png";
-        window.__files["scenes/main.scene"].layers = [{ type: "tilemap", src: "./maps/Annex.map" }];
         window.__files["scenes/annex.scene"].entities.push({
             id: "annex-sign", name: "Annex sign", transform: { pos: { x: 0, y: 0 } },
             components: [{ type: "Sprite", props: { path: "assets/floor.png" } }]
@@ -402,7 +400,12 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     });
     await page.getByRole("button", { name: "Run check" }).click();
     await page.getByRole("alert").filter({ hasText: /annex\.scene.*Annex sign.*sprite image.*assets\/floor\.png.*spelling and case/ }).waitFor();
+    const assetReport = await page.getByRole("alert").innerText();
+    assert.match(assetReport, /2 asset issues:/);
+    assert.match(assetReport, /Annex Floor[^\n]+tileset[^\n]+assets\/floor\.png[^\n]*\n[^\n]+Annex sign[^\n]+sprite image/);
     await page.evaluate(() => {
+        window.__files["maps/Annex.map"].tileset = "assets/Floor.png";
+        window.__files["scenes/main.scene"].layers = [{ type: "tilemap", src: "./maps/Annex.map" }];
         window.__files["scenes/annex.scene"].entities.at(-1).components[0].props.path = "assets/Floor.png";
         window.__nativeCalls.length = 0;
     });

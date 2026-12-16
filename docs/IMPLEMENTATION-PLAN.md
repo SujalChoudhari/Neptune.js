@@ -715,3 +715,14 @@ Verify both failure before output and corrected loading at an isolated static UR
   to the annex in an isolated static export. The Triton toolbar checks the same
   saved scene without writing it. External images, runtime-created references,
   native Windows and the independent creator gate remain outside this check.
+
+### SHIP-01 / QA-01: Report multiple saved asset issues together
+
+- CLI and Triton collect missing local tilemap and image references in reachable scenes.
+  The report names each scene and layer or entity, shows up to 20 diagnostic
+  lines, and counts any omitted issues. Broken scene links or malformed saved
+  data still stop traversal before export.
+- A saved Sprite cannot pass preflight by pointing to an existing non-image
+  asset. Repair the authored references and verify export from a case-sensitive
+  static subdirectory and a read-only Triton toolbar check. This does not decode
+  image contents, validate external assets, or close native Windows gates.

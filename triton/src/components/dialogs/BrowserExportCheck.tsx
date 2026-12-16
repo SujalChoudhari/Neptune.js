@@ -62,7 +62,7 @@ function ProjectCheck() {
                 {checking ? "Checking…" : "Run check"}
             </ThemedMenuButton>
             {result && ("error" in result
-                ? <p role="alert" className="break-words text-red-400">{result.error}</p>
+                ? <p role="alert" className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-red-400">{result.error}</p>
                 : <p role="status">Checked {result.scenes} reachable {result.scenes === 1 ? "scene" : "scenes"}. Run the CLI to create the export.</p>)}
         </div>
     )
