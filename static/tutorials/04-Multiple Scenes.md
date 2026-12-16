@@ -1,90 +1,55 @@
-## Using Scene and SceneManager
+# Multiple Scenes
 
-### Scene Creation and Management
+Use the `my-game/` folder and local server from [Step by Step](tutorial-02-Step%20by%20step.html). Keep the same `index.html`. In this example, you'll switch between two scenes created in JavaScript. You don't need Triton or new assets.
 
-1. **Creating Scenes and Entities:**
+## Switch between a yard and a room
 
-   You're already creating scenes and entities in your previous tutorials. 
-   Each scene can contain one or more entities, each of which has components like `Transform` and `Sprite`.
+Replace `my-game/main.js` with:
 
-2. **Loading Scenes:**
+```js
+import { application, Color, Entity, Scene, SceneManager, Shape, Sprite, Transform, Vector2 } from "../src/neptune.js";
 
-   To load a scene using the `SceneManager`, you use the `LoadScene` method and pass the scene's ID as an argument.
-   First scene gets loaded by default.
-   ```js
-    const mainMenu = new Scene("MainMenu");
-    const game = new Scene("Game");
-    const gameOver = new Scene("GameOver");
+const yard = new Scene("Yard");
+const room = new Scene("Room");
 
-    SceneManager.LoadScene(mainMenu.id);
+function addPlatform(scene, color) {
+    const platform = new Entity("Platform");
+    platform.AddComponent(new Transform(new Vector2(4, 6)));
+    platform.AddComponent(new Shape(Shape.RECTANGLE, {
+        width: 5,
+        height: 0.5,
+        color: Color.FromHex(color),
+        outline: null
+    }));
+    scene.AddChild(platform);
+}
 
-    // or
+addPlatform(yard, 0x477a49);
+addPlatform(room, 0xaa6539);
 
-    SceneManager.LoadScene(SceneManager.GetSceneByName("MainMenu").id);
-   ```
-   Once a scene is loaded, the previous scene is unloaded automatically. *There can be only one scene loaded at a time*
+const player = new Entity("Player");
+player.AddComponent(new Transform(new Vector2(4, 4)));
+player.AddComponent(new Sprite("../examples/emberfall/assets/wanderer-rest.png", 2, 2));
+yard.AddChild(player);
 
+application.clearColor = Color.FromHex(0x17212b);
 
+window.addEventListener("keydown", (event) => {
+    if (event.repeat) return;
 
-3. **Loading Scenes Additively:**
-
-   You can load scenes additively using `LoadSceneAdditive` method. This allows you to have multiple scenes active at once.
-
-    ```js
-     const mainMenu = new Scene("MainMenu");
-     const game = new Scene("Game");
-     const gameOver = new Scene("GameOver");
-    
-     SceneManager.LoadSceneAdditive(mainMenu.id);
-     SceneManager.LoadSceneAdditive(game.id);
-     SceneManager.LoadSceneAdditive(gameOver.id);
-     // All the three scenes are loaded at a time. 
-     // Note: mainMenu is the active scene, as it was loaded first.
-    ``` 
-
-
-4. **Unloading Scenes:**
-
-   To unload scenes, you can use `UnloadScene` or `UnloadAllAdditiveScenes` method. The former unloads a specific scene, and the latter unloads all additive scenes except the currently active scene.
-
-### Scene Callbacks
-
-The `Scene` class has callback methods that you can override:
-
-- `OnSceneLoad`: Called when the scene is loaded.
-- `OnSceneUnload`: Called when the scene is unloaded.
-- `OnSceneLoadAdditive`: Called when the scene is loaded additively.
-- `OnSceneUnloadAdditive`: Called when the scene is unloaded additively.
-
-## Directory Structure and Control Flow
-
-Here's an ASCII art diagram representing a simplified directory structure and the control flow for your code:
-
-```bash
-.
-├── src/    # Neptune.js source code
-└── your-app-folder/
-    ├── index.js
-    ├── index.html
-    ├── style.css
-    ├── components/  
-    └── scenes/
-        ├── Scene1.js
-        └── Scene2.js
-
+    const destination = event.key === "1" ? yard : event.key === "2" ? room : null;
+    if (destination && SceneManager.GetActiveScene() !== destination) {
+        SceneManager.LoadScene(destination.id);
+    }
+});
 ```
 
-- `src/` is where the Neptune.js source code is located.
-- `your-app-folder` contains your application code.
-- `main.js` initializes and runs your application.
-- `scenes/` directory contains scene scripts, e.g., `Scene1.js` and `Scene2.js`.
-- `components/` directory (similar to React) can be used to define reusable components. i.e. overriding existing components or creating new ones.
+Reload [your game](http://127.0.0.1:8000/my-game/) and click **Play Game**. Neptune starts with the first scene you created, the yard. You should see the wanderer above a green platform. Press **2**: the green platform and wanderer disappear, and the room's orange platform appears. Press **1** to return to the same yard.
 
+## What switches, and what stays
 
-Control Flow:
-1. `index.js` initializes your app and sets up initial scenes and entities.
-2. Scenes and entities interact with each other using `Scene` and `Entity` classes.
+Creating a `Scene` registers it. `SceneManager.LoadScene(id)` switches the main scene and unloads the old main scene from the running game. It doesn't destroy and recreate that scene or carry its entities into the destination. The wanderer still belongs to the yard, which is why it comes back when you return.
 
-Please note that this is a simplified representation, and in a real-world application, you might have a more complex structure and additional components.
+Use [SceneManager](SceneManager.html) for the other APIs. `LoadSceneAdditive(id)` adds a scene alongside the current main scene; it doesn't make that scene the main one. The two-room example uses replacement, not additive loading.
 
-Feel free to adjust the directory structure and control flow according to your application's needs.
+These scenes are made in code, not loaded from saved scene files. For the editor workflow, see [Try Triton](tutorial-01-Introduction.html#try-the-triton-editor). To move the wanderer with **A** and **D**, go back to the Step by Step version of `main.js` before following [Inputs](tutorial-05-Inputs.html).
