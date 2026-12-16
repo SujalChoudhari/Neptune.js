@@ -153,3 +153,30 @@ test("replaying the same track retries browser-rejected playback without restart
     assert.equal(track.currentTime, 8);
     mixer.stopMusic();
 });
+
+test("mixer settings normalize invalid gain without persisting NaN", () => {
+    const { mixer, old } = mixerWithPlayingEffect();
+    mixer.addMusic("town", "town.wav");
+    mixer.playMusic("town");
+    const track = mixer.music.currentTrack;
+    track.currentTime = 4;
+    mixer.setMasterVolume(NaN);
+    assert.equal(mixer.masterVolume, 0);
+    assert.equal(track.volume, 0);
+    assert.equal(track.currentTime, 4);
+    assert.equal(track.paused, false);
+    mixer.playSound("hit");
+    assert.equal(old.pool[0].volume, 0);
+
+    mixer.setMasterVolume(0.75);
+    assert.equal(track.volume, 0.375);
+    mixer.setChannelVolume("sfx", Infinity);
+    assert.equal(mixer.channels.sfx.volume, 0);
+    mixer.playSound("hit");
+    assert.equal(old.pool[1].volume, 0);
+    mixer.setChannelVolume("sfx", 2);
+    mixer.playSound("hit");
+    assert.equal(old.pool[0].volume, 0.75);
+    assert.equal(track.volume, 0.375);
+    mixer.stopMusic();
+});
