@@ -60,6 +60,7 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
     await writeFile(manifest, JSON.stringify(project));
     const authoredScene = {
         type: 'scene', schemaVersion: 1, id: 'town-square', name: 'Town Square',
+        ui: { version: 1, elements: [{ id: 'lantern', type: 'progress', text: 'Lantern charge', value: 1, max: 5 }] },
         entities: [{ name: 'Player', transform: { position: { x: 1, y: 1 } }, components: [
             { type: 'Sprite', props: { path: imagePath, width: 1, height: 1 } },
             { type: 'ProjectBehaviour', props: { module: modulePath, settings: {} } }
@@ -78,7 +79,10 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
             return {
                 start() { document.body.dataset.player = 'ready'; },
                 update() {
-                    if (engine.KeyboardInput.IsKeyPressed(68)) position.x += step;
+                    if (engine.KeyboardInput.IsKeyPressed(68)) {
+                        position.x += step;
+                        window.game.setAuthoredProgress('lantern', position.x);
+                    }
                     document.body.dataset.playerX = String(position.x);
                 }
             };
@@ -156,8 +160,12 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
     assert.equal(await page.evaluate(() => window.game.scene.id), 'town-square');
     const startingX = Number(await page.locator('body').getAttribute('data-player-x'));
     assert.equal(startingX, 1);
+    const bar = page.getByRole('progressbar', { name: 'Lantern charge' });
+    assert.deepEqual(await bar.evaluate(node => [node.value, node.max]), [1, 5]);
     await page.keyboard.press('d');
     await page.waitForFunction(x => Number(document.body.dataset.playerX) === x + 2, startingX);
+    assert.equal(await bar.evaluate(node => node.value), 3);
+    assert.equal(await page.evaluate(() => window.game.scene.serialize().ui.elements[0].value), 1);
     assert.deepEqual(unexpected, []);
 });
 

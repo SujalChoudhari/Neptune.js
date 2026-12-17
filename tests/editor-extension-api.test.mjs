@@ -131,7 +131,8 @@ test("authored UI scene data validates and survives runtime scene load and seria
     ComponentRegistry.register("BoxCollider", BoxCollider);
     const source = {
         type: "scene", version: "1.0.0", schemaVersion: 1, id: "ui-scene", name: "UI Scene",
-        ui: { version: 1, elements: [{ id: "title", type: "text", x: 0, y: 12, anchor: { x: "center", y: "top" }, text: "Welcome", zIndex: 5 }] },
+        ui: { version: 1, elements: [{ id: "title", type: "text", x: 0, y: 12, anchor: { x: "center", y: "top" }, text: "Welcome", zIndex: 5 },
+            { id: "energy", type: "progress", text: "Energy", max: 10, value: 4 }] },
         entities: [{ id: "wall", name: "Wall", components: [
             { type: "Transform", props: { position: { x: 3, y: 4 } } },
             { type: "BoxCollider", props: { size: { x: 2, y: 1 } } }
@@ -151,5 +152,9 @@ test("authored UI scene data validates and survives runtime scene load and seria
     host.dispose();
     SceneManager.removeScene(scene);
     assert.throws(() => SceneLoader.validate({ ...source, ui: { version: 1, elements: [{ id: "bad", type: "text", color: "url(javascript:alert(1))" }] } }), /color\/background/);
+    const bar = { id: "energy", type: "progress", text: "Energy", max: 10, value: 4 };
+    for (const [props, error] of [[{ value: 11 }, /value must/], [{ max: 0 }, /max must/], [{ text: " " }, /text must name/]]) {
+        assert.throws(() => SceneLoader.validate({ ...source, ui: { version: 1, elements: [{ ...bar, ...props }] } }), error);
+    }
     ComponentRegistry.clear();
 });

@@ -2,6 +2,32 @@
 
 Neptune's HTML UI bridge connects a game running in a window or iframe with a separate HTML interface. It uses versioned `postMessage` messages, validates the sender and exact origin, and accepts only action names explicitly allowlisted by the game.
 
+## A progress bar in a saved scene
+
+For a HUD that lives in the game window, add this to the saved scene JSON. The
+same authored element appears in Triton's Scene View and in the browser game;
+it doesn't need an iframe or a message bridge.
+
+```json
+{
+  "ui": {
+    "version": 1,
+    "elements": [
+      {
+        "id": "lantern", "type": "progress", "text": "Lantern charge",
+        "x": 12, "y": 12, "width": 160, "height": 12, "value": 3, "max": 5
+      }
+    ]
+  }
+}
+```
+
+`text` is the accessible label. Once the scene's UI is visible during play,
+call `game.setAuthoredProgress("lantern", 4)` on your game Application.
+It returns false if the bar is not mounted or the value is outside its saved
+range. Live values change only the current HUD; they do not rewrite the scene,
+alter gameplay state, or persist across scene mounts.
+
 ## Install the game-side bridge
 
 ```js

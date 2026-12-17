@@ -8,6 +8,7 @@ const sceneUi = { version: 1, elements: [
     { id: "middle", type: "panel", anchor: { x: "center", y: "center" }, x: 0, y: 0, width: 200, height: 80, background: "#25313b", zIndex: 2 },
     { id: "title", type: "text", anchor: { x: "center", y: "top" }, x: 0, y: 12, width: 120, height: 24, text: "Shared preview", zIndex: 3 },
     { id: "hidden", type: "panel", visible: false, width: 10, height: 10 },
+    { id: "energy", type: "progress", text: "Energy", value: 3, max: 8, x: 8, y: 52 },
     { id: "action", type: "button", action: "start", text: "Start", x: 8, y: 8, width: 90, height: 30, zIndex: 4 }
 ] };
 
@@ -40,6 +41,9 @@ test("runtime authored UI and Scene View preview share anchor, stacking, visibil
         assert.equal(sceneLayout.zIndex, "3");
         assert.equal(sceneLayout.buttonDisabled, true);
         assert.equal(sceneLayout.rootPointerEvents, "none");
+        const previewBar = page.locator('[data-mode="scene-preview"]').getByRole('progressbar', { name: 'Energy' });
+        assert.deepEqual(await previewBar.evaluate(node => [node.value, node.max]), [3, 8]);
+        assert.equal(await page.evaluate(() => window.uiMount.setProgress('energy', 5)), false);
 
         await page.setViewportSize({ width: 1200, height: 800 });
         const resized = await page.locator('[data-neptune-ui-id="middle"]').boundingBox();
@@ -63,11 +67,30 @@ test("runtime authored UI and Scene View preview share anchor, stacking, visibil
         });
         await page.locator('[data-neptune-authored-ui][data-mode="game"] button').click();
         assert.deepEqual(await page.evaluate(() => window.uiActions), ['start']);
+        await page.evaluate(() => {
+            window.gameUi.setCapture(true);
+            window.gameUi.setCapture(false);
+            document.body.tabIndex = -1;
+            document.body.focus();
+        });
+        await page.keyboard.press('Tab');
+        assert.equal(await page.locator('[data-neptune-authored-ui][data-mode="game"] button').evaluate(node => node === document.activeElement), true);
+        await page.keyboard.press('Enter');
+        assert.deepEqual(await page.evaluate(() => window.uiActions), ['start', 'start']);
+        const gameBar = page.locator('[data-mode="game"]').getByRole('progressbar', { name: 'Energy' });
+        assert.deepEqual(await page.evaluate(() => [
+            window.gameUi.setProgress('energy', 5),
+            window.gameUi.setProgress('energy', 9),
+            window.gameUi.setProgress('action', 1)
+        ]), [true, false, false]);
+        assert.deepEqual(await gameBar.evaluate(node => [node.value, node.max]), [5, 8]);
+        assert.equal(await previewBar.evaluate(node => node.value), 3);
 
         await page.evaluate(() => { window.uiMount.setCapture(true); });
         assert.equal(await page.locator('[data-neptune-authored-ui]').first().evaluate(node => getComputedStyle(node).pointerEvents), "auto");
         await page.evaluate(() => { window.gameUi.dispose(); window.uiMount.dispose(); });
         assert.equal(await page.locator('[data-neptune-authored-ui]').count(), 0);
+        assert.equal(await page.evaluate(() => window.gameUi.setProgress("energy", 2)), false);
         const captureAfterOutOfOrderDisposal = await page.evaluate(data => {
             const first = window.authoredUI.mountAuthoredUI(document.body, data, { captureInput: true });
             const second = window.authoredUI.mountAuthoredUI(document.body, data);

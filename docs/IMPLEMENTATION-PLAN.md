@@ -726,3 +726,10 @@ Verify both failure before output and corrected loading at an isolated static UR
   asset. Repair the authored references and verify export from a case-sensitive
   static subdirectory and a read-only Triton toolbar check. This does not decode
   image contents, validate external assets, or close native Windows gates.
+
+### GUI-01 / GUI-02: Authored progress bars and capture focus
+
+- **Claimed:** Dec 18, 2026 IST, Nish. Ownership: authoredUi.js and its declaration, Application's existing authored UI mount, HTML UI guide, authored UI/editor serialization/export browser tests.
+- Use a version-1 named progress element with finite bounds and the shared Scene View/Game renderer. Keep live values separate from saved scene data. Gameplay capture toggles must not remove an enabled game button from the keyboard tab order.
+- **Evidence target:** Scene data survives save/reopen, preview shares layout, and a normal keypress changes the named native bar in a standalone export without rewriting the scene. After capture toggles, Tab and Enter still activate game buttons.
+- **Limits:** JSON authoring only in this increment, no editor widget controls, gamepad work, native Windows evidence, or full GUI-01/02 acceptance.
