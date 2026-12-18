@@ -1,60 +1,84 @@
-# Learning Beyond the Basics
+Give a game an HTML HUD that sends an action and displays the state it gets back. The game side owns the health number; the HUD never changes it directly. This small example uses the shipped HTML UI bridge, without needing a scene or the editor.
 
-## Introduction
-Its time to say bye, and start your journey with Neptune.
-While this guide has introduced you to the various classes, Neptune offers a wide range of additional classes and features to enhance your application's functionality. This guide covers only a fraction of what Neptune can do. To unlock the full potential, we encourage you to explore the comprehensive documentation.
+## HTML UI bridge
 
-## Further Exploration
-### Sound
+From the same [source checkout](tutorial-00-Getting%20Started.html) as the earlier lessons, create `my-hud/` next to `src/`. Put these two files in `my-hud/`.
 
-The `Sound` class allows you to manage audio elements in your application, enabling sound effects, music, and more. To learn how to utilize sound in your app, refer to the Neptune documentation's **Sound** section.
+`index.html` hosts the game-side state and loads the HUD:
 
-### Renderables
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Game-side state</title>
+</head>
+<body>
+  <h1>Game-side state</h1>
+  <iframe title="Game HUD"></iframe>
+  <script type="module">
+    import { createUIBridge } from "../src/ui/bridge.js";
 
-The `Renderables` module provides various classes for rendering visuals, including sprites, textures, and more. To create stunning visuals for your entities, dive into the **Renderables** section in the documentation.
+    const frame = document.querySelector("iframe");
+    let health = 3;
 
-### HTML UI bridge
+    frame.addEventListener("load", () => {
+      const bridge = createUIBridge({
+        parent: frame.contentWindow,
+        origin: location.origin,
+        targetOrigin: location.origin,
+        actions: ["training:hit"]
+      });
 
-Neptune can connect an HTML interface to game state with the `UI` bridge. The game-side bridge subscribes to explicitly allowlisted UI actions and emits state events; HTML pages can use the `neptuneUI` client to send actions and subscribe to events.
+      const sendHealth = () => bridge.emit("hud:health", { health });
+      bridge.onAction("training:hit", () => {
+        health = Math.max(0, health - 1);
+        sendHealth();
+      });
+      sendHealth();
+    }, { once: true });
 
-```js
-import { UI } from "neptune";
-
-const bridge = UI.createUIBridge({
-  origin: "https://game.example",
-  targetOrigin: "https://game.example",
-  actions: ["pause", "dialogue:choose"]
-});
-
-bridge.onAction("pause", ({ paused }) => game.setPaused(paused));
-bridge.emit("hud:update", { health: 80 });
+    frame.src = "./hud.html";
+  </script>
+</body>
+</html>
 ```
 
-Install the HTML client from a module in the embedded page and subscribe only to events your interface needs:
+`hud.html` displays the health and asks the host to apply one hit:
 
-```js
-import { installHTMLUI } from "neptune";
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Game HUD</title>
+</head>
+<body>
+  <p role="status">Waiting for health…</p>
+  <button type="button" disabled>Take a hit</button>
+  <script type="module">
+    import { installHTMLUI } from "../src/ui/bridge.js";
 
-const ui = installHTMLUI({ actions: ["pause"], events: ["hud:update"] });
-ui.on("hud:update", ({ health }) => {
-  document.querySelector("[data-health]").textContent = String(health);
-});
-document.querySelector("[data-pause]").addEventListener("click", () => {
-  ui.emit("pause", { paused: true });
-});
+    const ui = installHTMLUI({ actions: ["training:hit"], events: ["hud:health"] });
+    const status = document.querySelector('[role="status"]');
+    const button = document.querySelector("button");
+
+    ui.on("hud:health", ({ health }) => {
+      status.textContent = "Health: " + health;
+      button.disabled = health === 0;
+    });
+    button.addEventListener("click", () => ui.emit("training:hit", {}));
+  </script>
+</body>
+</html>
 ```
 
-Use exact, non-opaque origins (never `*`). The bridge accepts only messages from the configured window and origin, and payloads must be acyclic JSON data. For keyboard focus order, arrow navigation, activation callbacks, and an optional controller adapter, install `UI.installUINavigation(root, { gamepad })`; the adapter receives a callback that accepts `up`, `down`, `left`, `right`, and `activate`, and returns an optional cleanup function. Use semantic controls, visible focus, labels, and `aria-live` for changing status/dialogue text. For scaling, size the HTML overlay relative to its game container (for example `width: 100%`, `max-width`, and `clamp()` for text), preserve browser zoom, and apply any engine camera/DPI scale as a CSS custom property rather than baking pixel sizes into controls. The bridge itself stays presentation-agnostic; implement HUD, dialogue, choice, inventory, equipment, quest, shop, pause, and settings layouts in HTML/CSS and route their actions through the allowlist.
+From the repository root, run `node scripts/serve.js` if it isn't already running. Open [http://127.0.0.1:8000/my-hud/](http://127.0.0.1:8000/my-hud/) and check that **Health: 3** appears. Press **Take a hit** three times. At zero, the button becomes disabled. Reloading resets the example to three because it keeps state only in memory.
 
-### Filters and BlendModes
+Both files are served from the same origin in this example. Use exact HTTP or HTTPS origins, not wildcards, and list only the action and event names your interface needs. If you attach a bridge to a screen that you repeatedly mount and remove, call its `destroy()` method during cleanup.
 
-For advanced visual effects, Neptune offers filters and blend modes. These allow you to apply shaders and manipulate how entities are rendered. To create eye-catching graphics, head over to the **Filters** and **BlendModes** sections.
+## Where to go next
 
-### There's More!
-We highly recommend exploring the documentation to discover all the features Neptune has to offer. The documentation is organized into sections, making it easy to find the information you need.
-
-## Conclusion
-
-The world of Neptune is rich with classes and features waiting to be explored. This guide has provided you with a solid foundation, but there's so much more to discover. We invite you to dive into the documentation, experiment with various classes, and unleash the full potential of Neptune in your applications.
-
-Visit the [Neptune Documentation](https://neptune-js.vercel.app) to learn more about each class, explore examples, and gain a deeper understanding of Neptune's capabilities.
+- See the [bridge API](ui_bridge.js.html) for message validation and keyboard navigation, or the [HTML UI source example](https://github.com/SujalChoudhari/Neptune.js/tree/main/examples/html-ui) for nine screen layouts.
+- See the [Sprite](Sprite.html) and [AudioMixer](AudioMixer.html) references for rendering and audio.
+- [Play Emberfall Expedition](emberfall/adventure.html) to see an in-game HUD alongside movement, quests, and combat.
