@@ -24,7 +24,7 @@ export function validateAuthoredUI(value) {
         if (!item || typeof item !== "object" || Array.isArray(item)) throw new TypeError(`scene.ui.elements[${index}] must be an object`);
         if (typeof item.id !== "string" || !item.id.trim() || ids.has(item.id)) throw new TypeError(`scene.ui.elements[${index}].id must be non-empty and unique`);
         ids.add(item.id);
-        if (!["panel", "text", "button", "progress"].includes(item.type)) throw new TypeError(`Unsupported authored UI type '${String(item.type)}'`);
+        if (!["panel", "text", "button", "progress", "list"].includes(item.type)) throw new TypeError(`Unsupported authored UI type '${String(item.type)}'`);
         const anchor = item.anchor ?? { x: "left", y: "top" };
         if (!anchor || !["left", "center", "right"].includes(anchor.x) || !["top", "center", "bottom"].includes(anchor.y)) throw new TypeError(`scene.ui.elements[${index}].anchor is invalid`);
         const width = finite(item.width ?? 100, `scene.ui.elements[${index}].width`, 0, 100000);
@@ -45,6 +45,16 @@ export function validateAuthoredUI(value) {
             const max = finite(item.max ?? 100, `${label}.max`, Number.MIN_VALUE, 100000);
             progress = { max, value: finite(item.value ?? 0, `${label}.value`, 0, max) };
         }
+        let list;
+        if (item.type === "list") {
+            const label = `scene.ui.elements[${index}]`;
+            if (!text.trim()) throw new TypeError(`${label}.text must name the list`);
+            if (!Array.isArray(item.items) || item.items.length > 32 ||
+                [...item.items].some(entry => typeof entry !== "string" || !entry.trim() || entry.length > 256)) {
+                throw new TypeError(`${label}.items must be an array of up to 32 non-empty strings of at most 256 characters`);
+            }
+            list = { items: [...item.items] };
+        }
         const visible = item.visible !== false;
         return {
             id: item.id, type: item.type,
@@ -52,7 +62,7 @@ export function validateAuthoredUI(value) {
             y: finite(item.y ?? 0, `scene.ui.elements[${index}].y`),
             width, height, zIndex, anchor: { x: anchor.x, y: anchor.y },
             color, background, text, fontSize, visible,
-            ...progress,
+            ...progress, ...list,
             fontFamily: item.fontFamily === undefined ? "sans-serif" : typeof item.fontFamily === "string" && /^[\w ,'-]{1,128}$/.test(item.fontFamily) ? item.fontFamily : (() => { throw new TypeError(`scene.ui.elements[${index}].fontFamily is unsupported`); })(),
             align: ["left", "center", "right"].includes(item.align) ? item.align : "left",
             action: typeof item.action === "string" && item.action.length <= 128 ? item.action : null
@@ -90,7 +100,7 @@ export function mountAuthoredUI(host, source, { mode = "game", captureInput = fa
     root.addEventListener("click", actionHandler);
     const progressBars = new Map();
     for (const element of data.elements.filter(item => item.visible).sort((a, b) => a.zIndex - b.zIndex)) {
-        const node = host.ownerDocument.createElement(element.type === "button" || element.type === "progress" ? element.type : "div");
+        const node = host.ownerDocument.createElement(element.type === "list" ? "ul" : ["button", "progress"].includes(element.type) ? element.type : "div");
         node.dataset.neptuneUiId = element.id;
         Object.assign(node.style, positionStyle(element), {
             boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: element.align === "center" ? "center" : element.align === "right" ? "flex-end" : "flex-start",
@@ -104,8 +114,19 @@ export function mountAuthoredUI(host, source, { mode = "game", captureInput = fa
             node.setAttribute("aria-label", element.text);
             Object.assign(node.style, { display: "block", padding: "0", accentColor: element.color });
             progressBars.set(element.id, node);
+        } else if (element.type === "list") {
+            node.setAttribute("aria-label", element.text);
+            Object.assign(node.style, { display: "block", margin: "0", overflow: "hidden", overflowWrap: "anywhere", listStylePosition: "inside" });
+            for (const item of element.items) {
+                const entry = host.ownerDocument.createElement("li");
+                entry.textContent = item;
+                node.appendChild(entry);
+            }
         } else {
-            node.textContent = element.text;
+            const label = host.ownerDocument.createElement("span");
+            Object.assign(label.style, { minWidth: "0", maxHeight: "100%", overflow: "hidden", overflowWrap: "anywhere" });
+            label.textContent = element.text;
+            node.appendChild(label);
         }
         if (element.type === "button") {
             node.type = "button";

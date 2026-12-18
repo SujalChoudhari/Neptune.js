@@ -28,6 +28,24 @@ It returns false if the bar is not mounted or the value is outside its saved
 range. Live values change only the current HUD; they do not rewrite the scene,
 alter gameplay state, or persist across scene mounts.
 
+## A text list in a saved scene
+
+Add a named list to the same `ui.elements` array, for example:
+
+```json
+{
+  "id": "objectives", "type": "list", "text": "Village objectives",
+  "items": ["Light the lantern", "Return to the gate"],
+  "x": 12, "y": 38, "width": 180, "height": 96
+}
+```
+
+`text` names the list for assistive technology; it is not a visible heading.
+`items` holds up to 32 plain-text entries, each 1 to 256 characters, and can
+be empty. The list appears in Scene View and the game, is not interactive, and
+does not track quest state. Long words wrap; give the list enough height for
+its items because content beyond the authored bounds is clipped.
+
 ## Install the game-side bridge
 
 ```js

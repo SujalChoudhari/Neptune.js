@@ -733,3 +733,9 @@ Verify both failure before output and corrected loading at an isolated static UR
 - Use a version-1 named progress element with finite bounds and the shared Scene View/Game renderer. Keep live values separate from saved scene data. Gameplay capture toggles must not remove an enabled game button from the keyboard tab order.
 - **Evidence target:** Scene data survives save/reopen, preview shares layout, and a normal keypress changes the named native bar in a standalone export without rewriting the scene. After capture toggles, Tab and Enter still activate game buttons.
 - **Limits:** JSON authoring only in this increment, no editor widget controls, gamepad work, native Windows evidence, or full GUI-01/02 acceptance.
+
+### GUI-01: Named authored lists and bounded label wrapping
+
+- **Claimed:** Dec 19, 2026 IST, Nish. Own authored UI renderer/type declaration, the UI guide, shared preview and static export smoke, and scene serialization regression. Build on version 1 progress/capture without changing shared input or Triton editing.
+- Add a named, static text list, including empty lists, shared by preview and runtime. Check whether unbroken labels can overflow their authored bounds and correct the renderer if reproduced.
+- Verify save/serialize, narrow preview layout, and the standalone CLI export. No dynamic list API, list interaction, visual authoring controls, controller, or native Windows.

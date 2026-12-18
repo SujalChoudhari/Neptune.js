@@ -6,9 +6,11 @@ import { chromium } from "playwright";
 const helperPath = new URL("../src/ui/authoredUi.js", import.meta.url);
 const sceneUi = { version: 1, elements: [
     { id: "middle", type: "panel", anchor: { x: "center", y: "center" }, x: 0, y: 0, width: 200, height: 80, background: "#25313b", zIndex: 2 },
-    { id: "title", type: "text", anchor: { x: "center", y: "top" }, x: 0, y: 12, width: 120, height: 24, text: "Shared preview", zIndex: 3 },
+    { id: "title", type: "text", anchor: { x: "center", y: "top" }, x: 0, y: 12, width: 120, height: 72, text: "LongUnbrokenQuestLabelThatMustWrap", zIndex: 3 },
     { id: "hidden", type: "panel", visible: false, width: 10, height: 10 },
     { id: "energy", type: "progress", text: "Energy", value: 3, max: 8, x: 8, y: 52 },
+    { id: "objectives", type: "list", text: "Objectives", items: ["Find the lantern", "AnUnbrokenObjectiveThatMustWrap", "<b>Return</b>"], x: 8, y: 88, width: 130, height: 100 },
+    { id: "empty", type: "list", text: "Completed", items: [], x: 8, y: 194 },
     { id: "action", type: "button", action: "start", text: "Start", x: 8, y: 8, width: 90, height: 30, zIndex: 4 }
 ] };
 
@@ -41,6 +43,23 @@ test("runtime authored UI and Scene View preview share anchor, stacking, visibil
         assert.equal(sceneLayout.zIndex, "3");
         assert.equal(sceneLayout.buttonDisabled, true);
         assert.equal(sceneLayout.rootPointerEvents, "none");
+        const longLabel = page.locator('[data-neptune-ui-id="title"]');
+        assert.equal(await longLabel.evaluate(node => node.scrollWidth <= node.clientWidth), true, "unbroken text stays within its widget");
+        const previewList = page.locator('[data-mode="scene-preview"]').getByRole("list", { name: "Objectives" });
+        assert.deepEqual(await previewList.getByRole("listitem").allTextContents(), ["Find the lantern", "AnUnbrokenObjectiveThatMustWrap", "<b>Return</b>"]);
+        assert.equal(await previewList.locator("b").count(), 0);
+        const wrapped = previewList.getByRole("listitem").nth(1);
+        assert.equal(await wrapped.evaluate(node => node.scrollWidth <= node.clientWidth &&
+            node.getBoundingClientRect().height > node.previousElementSibling.getBoundingClientRect().height), true);
+        assert.equal(await page.getByRole("list", { name: "Completed" }).getByRole("listitem").count(), 0);
+        await page.setViewportSize({ width: 320, height: 240 });
+        const bounds = await longLabel.boundingBox();
+        assert.equal(bounds.x, 100);
+        assert.equal(await longLabel.locator("span").evaluate(node => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return new Set(Array.from(range.getClientRects(), rect => rect.y)).size > 1;
+        }), true, "long labels visibly wrap in a narrow preview");
         const previewBar = page.locator('[data-mode="scene-preview"]').getByRole('progressbar', { name: 'Energy' });
         assert.deepEqual(await previewBar.evaluate(node => [node.value, node.max]), [3, 8]);
         assert.equal(await page.evaluate(() => window.uiMount.setProgress('energy', 5)), false);
@@ -57,6 +76,8 @@ test("runtime authored UI and Scene View preview share anchor, stacking, visibil
                 rootPointerEvents: getComputedStyle(document.querySelectorAll('[data-neptune-authored-ui]')[1]).pointerEvents,
                 buttonPointerEvents: getComputedStyle(document.querySelectorAll('button')[1]).pointerEvents };
         }, sceneUi);
+        assert.deepEqual(await page.locator('[data-mode="game"]').getByRole("list", { name: "Objectives" }).getByRole("listitem").allTextContents(),
+            await previewList.getByRole("listitem").allTextContents());
         assert.equal(gameLayout.x, resized.x);
         assert.equal(gameLayout.y, resized.y);
         assert.equal(gameLayout.rootPointerEvents, "none");

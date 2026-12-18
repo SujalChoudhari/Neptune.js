@@ -60,7 +60,8 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
     await writeFile(manifest, JSON.stringify(project));
     const authoredScene = {
         type: 'scene', schemaVersion: 1, id: 'town-square', name: 'Town Square',
-        ui: { version: 1, elements: [{ id: 'lantern', type: 'progress', text: 'Lantern charge', value: 1, max: 5 }] },
+        ui: { version: 1, elements: [{ id: 'lantern', type: 'progress', text: 'Lantern charge', value: 1, max: 5 },
+            { id: 'quests', type: 'list', text: 'Village objectives', items: ['Light the lantern', 'Return'], y: 40, height: 72 }] },
         entities: [{ name: 'Player', transform: { position: { x: 1, y: 1 } }, components: [
             { type: 'Sprite', props: { path: imagePath, width: 1, height: 1 } },
             { type: 'ProjectBehaviour', props: { module: modulePath, settings: {} } }
@@ -160,6 +161,8 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
     assert.equal(await page.evaluate(() => window.game.scene.id), 'town-square');
     const startingX = Number(await page.locator('body').getAttribute('data-player-x'));
     assert.equal(startingX, 1);
+    const objectives = page.getByRole('list', { name: 'Village objectives' });
+    assert.deepEqual(await objectives.getByRole('listitem').allTextContents(), ['Light the lantern', 'Return']);
     const bar = page.getByRole('progressbar', { name: 'Lantern charge' });
     assert.deepEqual(await bar.evaluate(node => [node.value, node.max]), [1, 5]);
     await page.keyboard.press('d');

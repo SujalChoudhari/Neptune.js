@@ -1,7 +1,7 @@
 export const AUTHORED_UI_VERSION: 1;
 export interface AuthoredUIElement {
     id: string;
-    type: 'panel' | 'text' | 'button' | 'progress';
+    type: 'panel' | 'text' | 'button' | 'progress' | 'list';
     x: number;
     y: number;
     width: number;
@@ -18,6 +18,7 @@ export interface AuthoredUIElement {
     action: string | null;
     max?: number;
     value?: number;
+    items?: string[];
 }
 export interface AuthoredUI { version: 1; elements: AuthoredUIElement[] }
 export function validateAuthoredUI(value: unknown): AuthoredUI;
