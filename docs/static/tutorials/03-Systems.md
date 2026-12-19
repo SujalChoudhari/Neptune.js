@@ -1,180 +1,29 @@
 # Systems and Managers
 
-In Neptune game development, Systems and Managers play a crucial role in managing various aspects of the game. They help organize and handle different functionalities, making the game development process more efficient and organized.
+In [Step by Step](tutorial-02-Step%20by%20step.html), the sprite moves but the platform doesn't. Follow that movement through Neptune: a behaviour changes the player's transform, and the next draw uses the new position. The sprite and the platform don't need separate game loops.
 
 ## Rendering System
 
-The **Rendering System** is responsible for displaying the game visuals on the screen. It works closely with the Components that have renderable data (like sprites or shapes) attached to the Entities.
+The browser runtime draws the loaded scenes to a **Canvas 2D** context. A `Sprite` supplies an image and a `Shape` supplies a drawable shape; the entity's transform places it in the world. A scene camera, if present, changes how the world appears on screen without moving the entities.
 
-```
-      +--------------------+
-      |       Entity       |
-      |   +------------+   |
-      |   |Component   |   |
-      |   |(Renderable)|   |
-      |   +------------+   |
-      +-------------------+
-             |     ^
-             |     |
-             V     |
-        Rendering  | (Every frame)
-         System    | 
-             |     |
-             V     |
-      +-----------------+
-      |    CPU          |
-      | (only cpu)      |
-      +-----------------+
-```
-
-The Rendering System takes the renderable data from the Components of each Entity and processes it using the CPU to render the game scene. This happens every frame, right after the Update phase.
+The application advances simulation in fixed steps and draws once per browser animation frame. A frame can contain zero or several simulation steps. An entity that moves in `Update(dt)` changes world state, not pixels directly; its renderable draws the resulting state.
 
 ## Input System
 
-The **Input System** manages user interactions with the game. It handles input events like keyboard presses, mouse clicks, or touch events, allowing the game to respond to player actions.
+Browser events update shared input trackers. In the [Inputs lesson](tutorial-05-Inputs.html), the walking behaviour checks `KeyboardInput.IsKeyDown` each simulation step. That's why holding D keeps moving the player. Use `IsKeyPressed` for a one-shot action such as resetting the sprite with R. The same lesson also covers mouse and touch.
 
-```
-           +--------+
-           |        |
-           | Player |
-           | Input  |
-           |        |
-           +--------+
-                |
-                | Polling
-                V
-          Input System
-                |
-                | Events
-                V
-          +-----------+
-          |           |
-          | Game      |
-          | Logic     |
-          |(Developer)|
-          +-----------+
-```
-
-The Input System captures input events and translates them into meaningful actions for the game logic to process. For example, if the player presses a button, the Input System will detect the input and communicate it to the Game Logic, enabling the game to respond accordingly.
+If a sprite is visible but won't move, check that the game is playing, that the movement behaviour is attached to that entity, and that it reads the key you expect.
 
 ## SceneManager System
 
-The **SceneManager System** oversees the management of different Scenes in the game. It allows the developer to switch between Scenes and control the flow of the game.
+A `Scene` groups entities. `SceneManager` tracks the main scene and any scenes loaded additively. Creating a scene doesn't draw it: it has to be loaded. Switching the main scene unloads the previous main scene; additive scenes can remain loaded.
 
-```
-                +---------------------+
-                |                     |
-                |      SceneManager   |
-                |                     |
-                +---------------------+
-                           |
-                           V
-      +------------------+------------------+
-      |(Holds and Runs) |(Updates and Draws)|
-      |    Main Menu    |    Game Level     |
-      |  Scene Entity   |  Scene Entity     |
-      +------------------+------------------+
-```
-
-The SceneManager System keeps track of all the Scenes present in the game. It decides when to Update and Draw the Entities in the active Scene. SceneManager is also responsible for scene switching, meaning it controls which Scene is active and visible. For example, when the player clicks "Start Game" on the Main Menu Scene, the SceneManager switches to the Game Level Scene to begin gameplay.
-
-```
-          +---------------------+
-          |                     |
-          |      SceneManager   |
-          |                     |
-          +---------------------+
-                    |
-                    V
-  +---------------------------------+
-  |                                 |
-  | Scene1                          |
-  |                                 |
-  +---------------------------------+
-  +---------------------------------+
-  |                                 |
-  | Scene2                          |
-  |                                 |
-  +---------------------------------+
-  +---------------------------------+
-  |                                 |
-  | Scene3                          |
-  |                                 |
-  +---------------------------------+
-
-```
+In [Multiple Scenes](tutorial-04-Multiple%20Scenes.html), you can switch between a yard and a room and see how a transition can keep the same player entity while the rest of the scene changes.
 
 ## Scripting System - Behaviour Scripts
 
-The **Scripting System** allows developers to create and run scripts in the game. Behaviour Scripts are attached to specific Entities and control their behaviors.
-```
-         +-------------------------+
-         |                         |
-         |        Entity           |
-         |                         |
-         +-------------------------+
-                  |
-                  V
-            +------------+
-            |            |
-            | Behaviour  |
-            |  Script    |
-            |            |
-            +------------+
-                    |
-                    V
-      +-----------------------+
-      |                       |
-      | Player Movement Script|
-      |                       |
-      +-----------------------+
-      +-----------------------+
-      |                       |
-      |   Enemy AI Script     |
-      |                       |
-      +-----------------------+
-      +-----------------------+
-      |                       |
-      | Collision Detection   |
-      |      Script           |
-      +-----------------------+
-```
-
-Behaviour Scripts can be attached to Entities to give them specific functionalities. Here are a few examples of Behaviour Scripts:
-
-1. **Player Movement Script**: This script controls the movement of the player character based on user input.
-
-2. **Enemy AI Script**: This script implements artificial intelligence for enemy entities, determining their actions and behavior in the game.
-
-3. **Collision Detection Script**: This script checks for collisions between Entities, handling interactions and reactions accordingly.
+Attach a `Behaviour` to the entity it controls. In the starter project, only the player has `Walk`, so the green platform stays still. `Update(dt)` runs on simulation steps for enabled behaviours on active entities in loaded scenes; `dt` is the step duration in seconds. [Scripts](tutorial-06-Scripts.html) adds a second behaviour and explains when to use a saved `ProjectBehaviour` instead.
 
 ## Scripting System - Global Script
 
-The **Global Script** acts as a singleton, providing functions that can be accessed from anywhere in the game.
-```
-             +----------------------+
-             |                      |
-             |    Global Script     |
-             |                      |
-             +----------------------+
-                    |
-                    V
-    +----------------------------+
-    |                            |
-    | Utility Functions Script   |
-    |                            |
-    +----------------------------+
-    +----------------------------+
-    |                            |
-    | Game Manager Script        |
-    |                            |
-    +----------------------------+
-```
-
-Global Scripts offer utility functions or common calculations needed throughout the game. For instance:
-
-1. **Utility Functions**: Functions that handle common tasks like random number generation, time management, or math calculations.
-
-2. **Game Manager Script**: This script manages overall game state, such as starting or ending the game, and handling game events.
-
-In conclusion, Systems and Managers in Neptune game development help organize and manage various aspects of the game. They provide a structured approach to handle rendering, user input, scene management, and scripting functionalities. By working together, these systems streamline the game development process and make it easier for developers to create engaging and interactive games.
+The [Global API](Global_.html) registers an instance by class name on the browser's `window`. You don't need it for this starter project: movement belongs to the player, and a shared helper can be a regular JavaScript module rather than a browser global.
