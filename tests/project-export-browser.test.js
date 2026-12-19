@@ -61,7 +61,7 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
     const authoredScene = {
         type: 'scene', schemaVersion: 1, id: 'town-square', name: 'Town Square',
         ui: { version: 1, elements: [{ id: 'lantern', type: 'progress', text: 'Lantern charge', value: 1, max: 5 },
-            { id: 'quests', type: 'list', text: 'Village objectives', items: ['Light the lantern', 'Return'], y: 40, height: 72 }] },
+            { id: 'quests', type: 'list', text: 'Village objectives', items: ['Light the lantern', 'Return'], x: 12, y: 40, width: 480, height: 72, fitWidth: true }] },
         entities: [{ name: 'Player', transform: { position: { x: 1, y: 1 } }, components: [
             { type: 'Sprite', props: { path: imagePath, width: 1, height: 1 } },
             { type: 'ProjectBehaviour', props: { module: modulePath, settings: {} } }
@@ -163,6 +163,12 @@ test('SHIP-01: Play runs an authored project and its compiled module from a stan
     assert.equal(startingX, 1);
     const objectives = page.getByRole('list', { name: 'Village objectives' });
     assert.deepEqual(await objectives.getByRole('listitem').allTextContents(), ['Light the lantern', 'Return']);
+    await page.setViewportSize({ width: 320, height: 540 });
+    const fitted = await objectives.boundingBox();
+    assert.deepEqual([fitted.x, fitted.width], [12, 308]);
+    const savedObjectives = await page.evaluate(() => window.game.scene.serialize().ui.elements[1]);
+    assert.equal(savedObjectives.fitWidth, true);
+    assert.equal(savedObjectives.width, 480);
     const bar = page.getByRole('progressbar', { name: 'Lantern charge' });
     assert.deepEqual(await bar.evaluate(node => [node.value, node.max]), [1, 5]);
     await page.keyboard.press('d');

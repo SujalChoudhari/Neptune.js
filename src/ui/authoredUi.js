@@ -27,6 +27,10 @@ export function validateAuthoredUI(value) {
         if (!["panel", "text", "button", "progress", "list"].includes(item.type)) throw new TypeError(`Unsupported authored UI type '${String(item.type)}'`);
         const anchor = item.anchor ?? { x: "left", y: "top" };
         if (!anchor || !["left", "center", "right"].includes(anchor.x) || !["top", "center", "bottom"].includes(anchor.y)) throw new TypeError(`scene.ui.elements[${index}].anchor is invalid`);
+        const x = finite(item.x ?? 0, `scene.ui.elements[${index}].x`);
+        const fitWidth = item.fitWidth === true;
+        if (item.fitWidth !== undefined && typeof item.fitWidth !== "boolean") throw new TypeError(`scene.ui.elements[${index}].fitWidth must be a boolean`);
+        if (fitWidth && anchor.x !== "center" && x < 0) throw new TypeError(`scene.ui.elements[${index}].x must be non-negative for fitWidth with an edge anchor`);
         const width = finite(item.width ?? 100, `scene.ui.elements[${index}].width`, 0, 100000);
         const height = finite(item.height ?? 32, `scene.ui.elements[${index}].height`, 0, 100000);
         const zIndex = finite(item.zIndex ?? index, `scene.ui.elements[${index}].zIndex`, -10000, 10000);
@@ -58,7 +62,8 @@ export function validateAuthoredUI(value) {
         const visible = item.visible !== false;
         return {
             id: item.id, type: item.type,
-            x: finite(item.x ?? 0, `scene.ui.elements[${index}].x`),
+            x,
+            ...(fitWidth ? { fitWidth } : {}),
             y: finite(item.y ?? 0, `scene.ui.elements[${index}].y`),
             width, height, zIndex, anchor: { x: anchor.x, y: anchor.y },
             color, background, text, fontSize, visible,
@@ -75,6 +80,11 @@ function positionStyle(element) {
     const horizontal = element.anchor.x;
     const vertical = element.anchor.y;
     const style = { position: "absolute", width: `${element.width}px`, height: `${element.height}px`, zIndex: String(element.zIndex) };
+    if (element.fitWidth) {
+        const inset = horizontal === "center" ? 2 * Math.abs(element.x) : element.x;
+        style.width = `max(0px, min(${element.width}px, calc(100% - ${inset}px)))`;
+        style.paddingInline = `max(0px, min(8px, ${element.width / 2}px, calc(50% - ${inset / 2}px)))`;
+    }
     style[horizontal === "left" ? "left" : horizontal === "right" ? "right" : "left"] = horizontal === "center" ? `calc(50% + ${element.x}px)` : `${element.x}px`;
     style[vertical === "top" ? "top" : vertical === "bottom" ? "bottom" : "top"] = vertical === "center" ? `calc(50% + ${element.y}px)` : `${element.y}px`;
     if (horizontal === "center") style.transform = "translateX(-50%)";
@@ -102,12 +112,16 @@ export function mountAuthoredUI(host, source, { mode = "game", captureInput = fa
     for (const element of data.elements.filter(item => item.visible).sort((a, b) => a.zIndex - b.zIndex)) {
         const node = host.ownerDocument.createElement(element.type === "list" ? "ul" : ["button", "progress"].includes(element.type) ? element.type : "div");
         node.dataset.neptuneUiId = element.id;
-        Object.assign(node.style, positionStyle(element), {
+        Object.assign(node.style, { padding: "4px 8px" }, positionStyle(element), {
             boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: element.align === "center" ? "center" : element.align === "right" ? "flex-end" : "flex-start",
-            padding: "4px 8px", color: element.color, backgroundColor: element.background, fontFamily: element.fontFamily,
+            color: element.color, backgroundColor: element.background, fontFamily: element.fontFamily,
             fontSize: `${element.fontSize}px`, textAlign: element.align, border: element.type === "button" ? "1px solid rgba(255,255,255,.28)" : "0",
             borderRadius: element.type === "button" ? "4px" : "0", pointerEvents: captureInput || mode === "game" && element.type === "button" ? "auto" : "none"
         });
+        if (element.fitWidth && element.type === "button") {
+            node.style.border = "0";
+            node.style.boxShadow = "inset 0 0 0 1px rgba(255,255,255,.28)";
+        }
         if (element.type === "progress") {
             node.max = element.max;
             node.value = element.value;
@@ -151,7 +165,7 @@ export function mountAuthoredUI(host, source, { mode = "game", captureInput = fa
     return {
         element: root,
         mode,
-        captureInput,
+        get captureInput() { return !disposed && state.captureInput; },
         setCapture(next) {
             if (disposed || typeof next !== "boolean") return false;
             state.captureInput = next;

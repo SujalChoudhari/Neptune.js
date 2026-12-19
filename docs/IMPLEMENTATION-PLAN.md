@@ -739,3 +739,10 @@ Verify both failure before output and corrected loading at an isolated static UR
 - **Claimed:** Dec 19, 2026 IST, Nish. Own authored UI renderer/type declaration, the UI guide, shared preview and static export smoke, and scene serialization regression. Build on version 1 progress/capture without changing shared input or Triton editing.
 - Add a named, static text list, including empty lists, shared by preview and runtime. Check whether unbroken labels can overflow their authored bounds and correct the renderer if reproduced.
 - Verify save/serialize, narrow preview layout, and the standalone CLI export. No dynamic list API, list interaction, visual authoring controls, controller, or native Windows.
+
+### GUI-01 / GUI-02: Opt-in HUD width fitting and current capture state
+
+- **Claimed:** Dec 20, 2026 IST, Nish. Own the authored UI renderer/type declaration, the HTML UI guide, and authored UI and standalone export browser regressions. Keep version 1 and fixed-width behavior for older scenes. No editor state changes.
+- Allow a widget to opt into shrinking to available horizontal space without moving its anchor. Verify left, right and offset-center layout on resize and in actual export. Check and fix whether the public capture handle reports its current state after toggling.
+- **Focused evidence:** At 320 px, the previously clipped left-anchored list now fits in 308 px. Right and offset-center widgets keep their anchors; resizing restores the saved maximum, while legacy widths are untouched. The export Play path preserves the authored width and flag on serialization. Capture reports the current setting after changes rather than the initial value.
+- **Limits:** JSON authoring and horizontal size only. No editor widget controls, responsive height, controller, native Windows or independent creator acceptance.

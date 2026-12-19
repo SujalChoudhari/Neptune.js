@@ -107,7 +107,7 @@ test("runtime authored UI and Scene View preview share anchor, stacking, visibil
         assert.deepEqual(await gameBar.evaluate(node => [node.value, node.max]), [5, 8]);
         assert.equal(await previewBar.evaluate(node => node.value), 3);
 
-        await page.evaluate(() => { window.uiMount.setCapture(true); });
+        assert.equal(await page.evaluate(() => { window.uiMount.setCapture(true); return window.uiMount.captureInput; }), true);
         assert.equal(await page.locator('[data-neptune-authored-ui]').first().evaluate(node => getComputedStyle(node).pointerEvents), "auto");
         await page.evaluate(() => { window.gameUi.dispose(); window.uiMount.dispose(); });
         assert.equal(await page.locator('[data-neptune-authored-ui]').count(), 0);
@@ -123,6 +123,51 @@ test("runtime authored UI and Scene View preview share anchor, stacking, visibil
             return { active, final: document.body.dataset.neptuneUiCapture };
         }, sceneUi);
         assert.deepEqual(captureAfterOutOfOrderDisposal, { active: 'captured', final: 'off' });
+    } finally {
+        await browser.close();
+    }
+});
+
+test("opt-in HUD widths fit the host while anchors and legacy widths stay put", async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 320, height: 240 } });
+        await page.setContent("<body style='margin:0'><div id='hud' style='position:relative;width:100%;height:100%'></div></body>");
+        const source = (await fs.readFile(helperPath, "utf8")).replace(/^export (const|function) /gm, "$1 ");
+        await page.addScriptTag({ content: source + "\nwindow.mountHUD = mountAuthoredUI; window.validateHUD = validateAuthoredUI;" });
+        await page.evaluate(() => {
+            const data = { version: 1, elements: [
+                { id: "left", type: "list", text: "Objectives", items: ["A long objective that needs room"], width: 400, x: 12, fitWidth: true },
+                { id: "right", type: "text", text: "Right", width: 400, x: 12, anchor: { x: "right", y: "top" }, fitWidth: true },
+                { id: "center", type: "button", text: "Center", width: 400, x: -30, anchor: { x: "center", y: "top" }, fitWidth: true },
+                { id: "legacy", type: "panel", width: 400, x: 12 }
+            ] };
+            window.preview = window.mountHUD(document.querySelector("#hud"), data, { mode: "scene-preview" });
+            window.hudData = data;
+        });
+        const loc = id => page.locator(`[data-neptune-ui-id="${id}"]`);
+        const extent = async id => {
+            const {x, width} = await loc(id).boundingBox();
+            return [x, width];
+        };
+        assert.deepEqual(await extent("left"), [12, 308]);
+        assert.deepEqual(await extent("right"), [0, 308]);
+        assert.deepEqual(await extent("center"), [0, 260]);
+        assert.deepEqual(await extent("legacy"), [12, 400]);
+        await page.setViewportSize({ width: 900, height: 240 });
+        assert.deepEqual(await extent("left"), [12, 400]);
+        assert.deepEqual(await extent("right"), [488, 400]);
+        assert.deepEqual(await extent("center"), [220, 400]);
+        assert.equal(await page.evaluate(() => window.validateHUD(hudData).elements[0].fitWidth), true);
+        await assert.rejects(page.evaluate(() => window.validateHUD({ version: 1, elements: [{ id: "bad", type: "panel", fitWidth: "yes" }] })), /fitWidth/);
+        const capture = await page.evaluate(() => {
+            const before = preview.captureInput;
+            preview.setCapture(true);
+            const during = preview.captureInput;
+            preview.setCapture(false);
+            return [before, during, preview.captureInput];
+        });
+        assert.deepEqual(capture, [false, true, false]);
     } finally {
         await browser.close();
     }

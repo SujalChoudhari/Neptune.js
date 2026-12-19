@@ -5,6 +5,7 @@ export interface AuthoredUIElement {
     x: number;
     y: number;
     width: number;
+    fitWidth?: true;
     height: number;
     anchor: { x: 'left' | 'center' | 'right'; y: 'top' | 'center' | 'bottom' };
     zIndex: number;
@@ -26,4 +27,4 @@ export function mountAuthoredUI(host: HTMLElement, source: unknown, options?: {
     mode?: 'game' | 'scene-preview';
     captureInput?: boolean;
     onCaptureChange?: (captured: boolean) => void;
-}): { element: HTMLDivElement; mode: string; captureInput: boolean; setCapture(next: boolean): boolean; setProgress(id: string, value: number): boolean; dispose(): void };
+}): { element: HTMLDivElement; mode: string; readonly captureInput: boolean; setCapture(next: boolean): boolean; setProgress(id: string, value: number): boolean; dispose(): void };

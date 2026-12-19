@@ -46,6 +46,15 @@ be empty. The list appears in Scene View and the game, is not interactive, and
 does not track quest state. Long words wrap; give the list enough height for
 its items because content beyond the authored bounds is clipped.
 
+Set `"fitWidth": true` on a widget to use its saved `width` as a maximum.
+On a narrow screen it shrinks to the space around its horizontal anchor:
+left and right anchors keep their non-negative `x` inset; centered anchors
+keep their signed offset and reserve the same space on either side of the
+anchor. For example, a 480-pixel list with a 12-pixel left inset becomes
+308 pixels wide in a 320-pixel host. The same layout runs in Scene View
+and the exported game. Height, saved width and older fixed-width widgets
+are unchanged.
+
 ## Install the game-side bridge
 
 ```js
