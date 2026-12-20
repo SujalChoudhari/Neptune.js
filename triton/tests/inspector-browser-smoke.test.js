@@ -67,6 +67,7 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
         window.__files = JSON.parse(localStorage.getItem("inspector_smoke_files") || "null") ||
             { "scenes/main.scene": structuredClone(initialScene), "project.npt": structuredClone(initialProject),
                 "scenes/annex.scene": structuredClone(initialAnnex), "scripts/walker.js": movementModule,
+                "maps/Annex.map": { width: 1, height: 1, tileSize: 16, columns: 1, tileset: "assets/Floor.png", data: [0] },
                 "scenes/other.scene": { type: "scene", schemaVersion: 1, id: "other", name: "Other",
                     entities: [{ id: "other-entry", name: "Other Arrival", transform: { pos: { x: 2, y: 1 } },
                         components: [{ type: "SpawnPoint", props: { spawnId: "other-entry" } }] }] } };
@@ -83,7 +84,7 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
                 "scripts/walker.js": { id: "scripts/walker.js", parentId: "scripts", name: "walker.js", type: "script", children: [] },
                 ...(window.__files["maps/Annex.map"] ? {
                     maps: { id: "maps", parentId: "root", name: "maps", type: "folder", children: ["maps/Annex.map"] },
-                    "maps/Annex.map": { id: "maps/Annex.map", parentId: "maps", name: "Annex.map", type: "map", children: [] },
+                    "maps/Annex.map": { id: "maps/Annex.map", parentId: "maps", name: "Annex.map", type: "file", children: [] },
                     "assets/Floor.png": { id: "assets/Floor.png", parentId: "assets", name: "Floor.png", type: "image", children: [] }
                 } : {})
             };
@@ -124,6 +125,33 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
     await page.getByText("Project", { exact: true }).click();
     await page.getByRole("treeitem", { name: "scenes, folder" }).click();
     await page.getByRole("gridcell", { name: "main.scene" }).dblclick();
+    await page.getByText("Tilemap", { exact: true }).click();
+    await page.getByRole("combobox", { name: "Tilemap file" }).selectOption("maps/Annex.map");
+    const attachMap = page.getByRole("button", { name: "Add tilemap to active scene" });
+    await attachMap.click();
+    const saveMapScene = async () => {
+        await page.locator("[data-hierarchy-panel]").getByText("Player", { exact: true }).click();
+        await page.getByRole("button", { name: "Save scene" }).click();
+    };
+    const mapLayer = page.getByText("Annex", { exact: true });
+    await mapLayer.waitFor();
+    assert.equal(await page.getByRole("button", { name: "Undo scene edit" }).isEnabled(), true, "attaching a map must create a scene edit");
+    await saveMapScene();
+    await page.waitForFunction(() => window.__files["scenes/main.scene"].layers?.some(layer => layer.src === "maps/Annex.map"));
+    const firstLayer = await page.evaluate(() => window.__files["scenes/main.scene"].layers[0]);
+    await page.getByRole("button", { name: "Undo scene edit" }).click();
+    await mapLayer.waitFor({ state: "detached" });
+    await saveMapScene();
+    await page.waitForFunction(() => !window.__files["scenes/main.scene"].layers?.length);
+    await page.getByRole("button", { name: "Redo scene edit" }).click();
+    await mapLayer.waitFor();
+    await saveMapScene();
+    await page.waitForFunction(() => window.__files["scenes/main.scene"].layers?.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.__files["scenes/main.scene"].layers[0]), firstLayer);
+    await page.getByRole("button", { name: "Undo scene edit" }).click();
+    await mapLayer.waitFor({ state: "detached" });
+    await saveMapScene();
+    await page.waitForFunction(() => !window.__files["scenes/main.scene"].layers?.length);
     await page.getByText("Player", { exact: true }).click();
     await page.getByText("Companion", { exact: true }).click({ modifiers: ["Control"] });
     await page.getByText("2 Selected", { exact: true }).waitFor();
@@ -218,12 +246,17 @@ test("editor scene edits persist and Game View playback and diagnostics use the 
         .evaluate(element => { if (!element.classList.contains('bg-primary/20')) throw new Error('Game View Shape pick did not reach hierarchy'); });
     await page.getByTitle("Play", { exact: true }).click();
     await page.waitForFunction(() => document.querySelector('iframe[title="Game View"]')?.contentWindow?.game?.isRunning === true);
+    await page.getByText("Tilemap", { exact: true }).click();
+    await page.getByRole("combobox", { name: "Tilemap file" }).selectOption("maps/Annex.map");
+    await page.getByRole("spinbutton", { name: "Atlas columns", exact: true }).waitFor();
+    assert.equal(await attachMap.isEnabled(), false, "tilemap attachment must be disabled in Play");
     await page.getByTitle("Pause", { exact: true }).click();
     await page.waitForFunction(() => document.querySelector('iframe[title="Game View"]')?.contentWindow?.game?.isPaused === true);
     await page.getByTitle("Play", { exact: true }).click();
     await page.waitForFunction(() => document.querySelector('iframe[title="Game View"]')?.contentWindow?.game?.isPaused === false);
     await page.getByTitle("Stop", { exact: true }).click();
     await page.waitForFunction(() => document.querySelector('iframe[title="Game View"]')?.contentWindow?.game?.isRunning === false);
+    assert.equal(await attachMap.isEnabled(), true, "stopping Play lets the creator attach the saved map");
     await page.getByTitle("Play", { exact: true }).click();
     await page.waitForFunction(() => document.querySelector('iframe[title="Game View"]')?.contentWindow?.game?.isRunning === true);
     await page.evaluate(() => document.querySelector('iframe[title="Game View"]').contentWindow.postMessage({

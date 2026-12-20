@@ -680,43 +680,33 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }, [readScene, notifyGame, history]);
 
     const addTilemapLayer = useCallback((path: string) => {
-        if (!currentScenePath) return false;
-        const layer = EditorGameRunner.createTilemapLayer(path);
-        if (!layer) return false;
-
-        setEntities(previous => {
-            const root = previous.root;
-            if (!root) return previous;
-            return {
-                ...previous,
-                root: { ...root, children: [...root.children, layer.id] },
-                [layer.id]: {
-                    id: layer.id,
-                    parentId: "root",
-                    name: layer.name,
-                    type: "tilemap" as const,
-                    children: [],
-                    active: true,
-                    locked: false,
-                    expanded: false
-                }
-            };
+        const scene = EditorGameRunner.currentScene as VersionedScenePayload | null;
+        if (!currentScenePath || !scene || EditorGameRunner.currentScenePath !== currentScenePath || !entitiesRef.current.root) return false;
+        const restoreAbsentLayers = !Object.hasOwn(scene, 'layers');
+        const session = projectSequence.current;
+        const isCurrent = () => session === projectSequence.current &&
+            EditorGameRunner.currentScenePath === currentScenePath;
+        let layerId: string | undefined;
+        const refresh = () => notifyGame("editor:load-scene", { path: currentScenePath, data: EditorGameRunner.currentScene });
+        return runSceneEdit('Attach tilemap layer', () => {
+            if (!isCurrent()) return false;
+            const layer = EditorGameRunner.createTilemapLayer(path, layerId);
+            if (!layer) return false;
+            layerId = layer.id;
+            projectEntityToHierarchy({
+                id: layer.id, parentId: "root", name: layer.name, type: "tilemap",
+                children: [], active: true, locked: false, expanded: false
+            }, [{ type: "Tilemap", props: { src: layer.src } }]);
+            refresh();
+            return true;
+        }, () => {
+            if (!isCurrent() || !layerId ||
+                !EditorGameRunner.removeAttachedTilemapLayer(layerId, restoreAbsentLayers)) return false;
+            projectDropBranch(layerId);
+            refresh();
+            return true;
         });
-        setEntityDataCache(previous => ({
-            ...previous,
-            [layer.id]: {
-                id: layer.id,
-                name: layer.name,
-                active: true,
-                transform: { position: { x: 0, y: 0 }, rotation: 0, scale: { x: 1, y: 1 }, z: 0 },
-                components: { Tilemap: { src: layer.src } }
-            }
-        }));
-
-        const scene = EditorGameRunner.currentScene as VersionedScenePayload;
-        notifyGame("editor:load-scene", { path: currentScenePath, data: scene });
-        return true;
-    }, [currentScenePath, notifyGame]);
+    }, [currentScenePath, notifyGame, projectDropBranch, projectEntityToHierarchy, runSceneEdit]);
 
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {

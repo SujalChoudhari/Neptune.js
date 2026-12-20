@@ -746,3 +746,10 @@ Verify both failure before output and corrected loading at an isolated static UR
 - Allow a widget to opt into shrinking to available horizontal space without moving its anchor. Verify left, right and offset-center layout on resize and in actual export. Check and fix whether the public capture handle reports its current state after toggling.
 - **Focused evidence:** At 320 px, the previously clipped left-anchored list now fits in 308 px. Right and offset-center widgets keep their anchors; resizing restores the saved maximum, while legacy widths are untouched. The export Play path preserves the authored width and flag on serialization. Capture reports the current setting after changes rather than the initial value.
 - **Limits:** JSON authoring and horizontal size only. No editor widget controls, responsive height, controller, native Windows or independent creator acceptance.
+
+### EDIT-01: Undo and redo attaching a saved tilemap layer
+
+- **Status:** Claimed December 21, 2026 IST by Nish. Requires the existing map-attachment and scene edit-history contracts; no serialized schema change.
+- **Ownership:** `triton/src/context/GameContext.tsx`, `triton/src/lib/editorGameRunner.ts`, `triton/src/components/panels/TilemapPanel.tsx`, `triton/tests/inspector-browser-smoke.test.js`, and this claim.
+- **Checklist:** Attach one saved map through shared scene history, undo only the new layer, redo with its original identity, and prevent attachment during Play. Verify via normal editor controls and save/reopen with browser native-command stubs. External map bytes and map paint history stay separate.
+- **Evidence:** Unchanged Chromium editor attached the map without enabling Undo and separately exposed attachment during Play. The updated editor saved the layer, undid it after saving, redid and saved the same ID and source, then undid and saved without the layer. Attachment was disabled during Play and enabled after Stop. Browser file commands were stubbed; native Windows, map-paint history, and the independent creator gate remain open.
