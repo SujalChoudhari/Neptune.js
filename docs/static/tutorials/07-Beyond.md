@@ -82,3 +82,8 @@ Both files are served from the same origin in this example. Use exact HTTP or HT
 - See the [bridge API](ui_bridge.js.html) for message validation and keyboard navigation, or the [HTML UI source example](https://github.com/SujalChoudhari/Neptune.js/tree/main/examples/html-ui) for nine screen layouts.
 - See the [Sprite](Sprite.html) and [AudioMixer](AudioMixer.html) references for rendering and audio.
 - [Play Emberfall Expedition](emberfall/adventure.html) to see an in-game HUD alongside movement, quests, and combat.
+
+
+## December 2026 project snapshot
+
+The playable Emberfall Expedition and beginner docs are staying online while development is paused. If you’re building from source, Triton can now link walk-through doors, check saved scenes and their linked assets before browser export, and undo or redo attaching a saved tilemap. Authored HUD layouts can opt in to fitting narrow viewports. A fresh Windows package and an independent second-village authoring test are not part of this snapshot.

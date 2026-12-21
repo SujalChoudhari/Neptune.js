@@ -1015,9 +1015,13 @@ function validateAuthoredUI(value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new TypeError(`scene.ui.elements[${index}] must be an object`);
     if (typeof item.id !== "string" || !item.id.trim() || ids.has(item.id)) throw new TypeError(`scene.ui.elements[${index}].id must be non-empty and unique`);
     ids.add(item.id);
-    if (!["panel", "text", "button"].includes(item.type)) throw new TypeError(`Unsupported authored UI type '${String(item.type)}'`);
+    if (!["panel", "text", "button", "progress", "list"].includes(item.type)) throw new TypeError(`Unsupported authored UI type '${String(item.type)}'`);
     const anchor = item.anchor ?? { x: "left", y: "top" };
     if (!anchor || !["left", "center", "right"].includes(anchor.x) || !["top", "center", "bottom"].includes(anchor.y)) throw new TypeError(`scene.ui.elements[${index}].anchor is invalid`);
+    const x = finite(item.x ?? 0, `scene.ui.elements[${index}].x`);
+    const fitWidth = item.fitWidth === true;
+    if (item.fitWidth !== void 0 && typeof item.fitWidth !== "boolean") throw new TypeError(`scene.ui.elements[${index}].fitWidth must be a boolean`);
+    if (fitWidth && anchor.x !== "center" && x < 0) throw new TypeError(`scene.ui.elements[${index}].x must be non-negative for fitWidth with an edge anchor`);
     const width = finite(item.width ?? 100, `scene.ui.elements[${index}].width`, 0, 1e5);
     const height = finite(item.height ?? 32, `scene.ui.elements[${index}].height`, 0, 1e5);
     const zIndex = finite(item.zIndex ?? index, `scene.ui.elements[${index}].zIndex`, -1e4, 1e4);
@@ -1029,11 +1033,28 @@ function validateAuthoredUI(value) {
     const fontSize = finite(item.fontSize ?? 16, `scene.ui.elements[${index}].fontSize`, 1, 256);
     if (item.visible !== void 0 && typeof item.visible !== "boolean") throw new TypeError(`scene.ui.elements[${index}].visible must be a boolean`);
     if (item.action !== void 0 && item.action !== null && (typeof item.action !== "string" || item.action.length > 128)) throw new TypeError(`scene.ui.elements[${index}].action must be a short string`);
+    let progress;
+    if (item.type === "progress") {
+      const label = `scene.ui.elements[${index}]`;
+      if (!text.trim()) throw new TypeError(`${label}.text must name the progress bar`);
+      const max = finite(item.max ?? 100, `${label}.max`, Number.MIN_VALUE, 1e5);
+      progress = { max, value: finite(item.value ?? 0, `${label}.value`, 0, max) };
+    }
+    let list;
+    if (item.type === "list") {
+      const label = `scene.ui.elements[${index}]`;
+      if (!text.trim()) throw new TypeError(`${label}.text must name the list`);
+      if (!Array.isArray(item.items) || item.items.length > 32 || [...item.items].some((entry) => typeof entry !== "string" || !entry.trim() || entry.length > 256)) {
+        throw new TypeError(`${label}.items must be an array of up to 32 non-empty strings of at most 256 characters`);
+      }
+      list = { items: [...item.items] };
+    }
     const visible = item.visible !== false;
     return {
       id: item.id,
       type: item.type,
-      x: finite(item.x ?? 0, `scene.ui.elements[${index}].x`),
+      x,
+      ...fitWidth ? { fitWidth } : {},
       y: finite(item.y ?? 0, `scene.ui.elements[${index}].y`),
       width,
       height,
@@ -1044,6 +1065,8 @@ function validateAuthoredUI(value) {
       text,
       fontSize,
       visible,
+      ...progress,
+      ...list,
       fontFamily: item.fontFamily === void 0 ? "sans-serif" : typeof item.fontFamily === "string" && /^[\w ,'-]{1,128}$/.test(item.fontFamily) ? item.fontFamily : (() => {
         throw new TypeError(`scene.ui.elements[${index}].fontFamily is unsupported`);
       })(),
@@ -1057,6 +1080,11 @@ function positionStyle(element) {
   const horizontal = element.anchor.x;
   const vertical = element.anchor.y;
   const style = { position: "absolute", width: `${element.width}px`, height: `${element.height}px`, zIndex: String(element.zIndex) };
+  if (element.fitWidth) {
+    const inset = horizontal === "center" ? 2 * Math.abs(element.x) : element.x;
+    style.width = `max(0px, min(${element.width}px, calc(100% - ${inset}px)))`;
+    style.paddingInline = `max(0px, min(8px, ${element.width / 2}px, calc(50% - ${inset / 2}px)))`;
+  }
   style[horizontal === "left" ? "left" : horizontal === "right" ? "right" : "left"] = horizontal === "center" ? `calc(50% + ${element.x}px)` : `${element.x}px`;
   style[vertical === "top" ? "top" : vertical === "bottom" ? "bottom" : "top"] = vertical === "center" ? `calc(50% + ${element.y}px)` : `${element.y}px`;
   if (horizontal === "center") style.transform = "translateX(-50%)";
@@ -1078,15 +1106,15 @@ function mountAuthoredUI(host, source, { mode = "game", captureInput = false, on
     if (action) host.dispatchEvent(new host.ownerDocument.defaultView.CustomEvent("neptune:ui-action", { bubbles: true, detail: { action } }));
   }, "actionHandler");
   root.addEventListener("click", actionHandler);
+  const progressBars = /* @__PURE__ */ new Map();
   for (const element of data.elements.filter((item) => item.visible).sort((a, b) => a.zIndex - b.zIndex)) {
-    const node = host.ownerDocument.createElement(element.type === "button" ? "button" : "div");
+    const node = host.ownerDocument.createElement(element.type === "list" ? "ul" : ["button", "progress"].includes(element.type) ? element.type : "div");
     node.dataset.neptuneUiId = element.id;
-    Object.assign(node.style, positionStyle(element), {
+    Object.assign(node.style, { padding: "4px 8px" }, positionStyle(element), {
       boxSizing: "border-box",
       display: "flex",
       alignItems: "center",
       justifyContent: element.align === "center" ? "center" : element.align === "right" ? "flex-end" : "flex-start",
-      padding: "4px 8px",
       color: element.color,
       backgroundColor: element.background,
       fontFamily: element.fontFamily,
@@ -1096,12 +1124,35 @@ function mountAuthoredUI(host, source, { mode = "game", captureInput = false, on
       borderRadius: element.type === "button" ? "4px" : "0",
       pointerEvents: captureInput || mode === "game" && element.type === "button" ? "auto" : "none"
     });
-    node.textContent = element.text;
+    if (element.fitWidth && element.type === "button") {
+      node.style.border = "0";
+      node.style.boxShadow = "inset 0 0 0 1px rgba(255,255,255,.28)";
+    }
+    if (element.type === "progress") {
+      node.max = element.max;
+      node.value = element.value;
+      node.setAttribute("aria-label", element.text);
+      Object.assign(node.style, { display: "block", padding: "0", accentColor: element.color });
+      progressBars.set(element.id, node);
+    } else if (element.type === "list") {
+      node.setAttribute("aria-label", element.text);
+      Object.assign(node.style, { display: "block", margin: "0", overflow: "hidden", overflowWrap: "anywhere", listStylePosition: "inside" });
+      for (const item of element.items) {
+        const entry = host.ownerDocument.createElement("li");
+        entry.textContent = item;
+        node.appendChild(entry);
+      }
+    } else {
+      const label = host.ownerDocument.createElement("span");
+      Object.assign(label.style, { minWidth: "0", maxHeight: "100%", overflow: "hidden", overflowWrap: "anywhere" });
+      label.textContent = element.text;
+      node.appendChild(label);
+    }
     if (element.type === "button") {
       node.type = "button";
       node.dataset.neptuneAction = element.action || "";
       node.disabled = !element.action || mode !== "game";
-      node.tabIndex = mode === "game" || captureInput ? 0 : -1;
+      node.tabIndex = node.disabled ? -1 : 0;
     }
     root.appendChild(node);
   }
@@ -1120,14 +1171,22 @@ function mountAuthoredUI(host, source, { mode = "game", captureInput = false, on
   return {
     element: root,
     mode,
-    captureInput,
+    get captureInput() {
+      return !disposed && state.captureInput;
+    },
     setCapture(next) {
       if (disposed || typeof next !== "boolean") return false;
       state.captureInput = next;
       root.style.pointerEvents = next ? "auto" : "none";
-      for (const node of root.querySelectorAll("button")) node.tabIndex = next ? 0 : -1;
       updateCapture();
       onCaptureChange?.(next);
+      return true;
+    },
+    setProgress(id, value) {
+      if (disposed || mode !== "game") return false;
+      const bar = progressBars.get(id);
+      if (!bar || !Number.isFinite(value) || value < 0 || value > bar.max) return false;
+      bar.value = value;
       return true;
     },
     dispose() {
@@ -1135,6 +1194,7 @@ function mountAuthoredUI(host, source, { mode = "game", captureInput = false, on
       disposed = true;
       root.removeEventListener("click", actionHandler);
       root.remove();
+      progressBars.clear();
       state.active = false;
       const remaining = (hostCaptureStates.get(host) || []).filter((item) => item.active);
       hostCaptureStates.set(host, remaining);
@@ -1197,6 +1257,9 @@ function assertResourceReference(value, kind, sourceLocation = kind) {
   }
   return value[target].trim();
 }
+function getSerializedSpriteReference(props) {
+  return props?.path ?? props?.texture ?? props?.asset ?? props?.reference;
+}
 function validateComponentReferences(component, sourceLocation) {
   if (!isObject(component) || typeof component.type !== "string") return;
   const componentType = component.type.toLowerCase();
@@ -1210,7 +1273,7 @@ function validateComponentReferences(component, sourceLocation) {
   }
   if (componentType === "sprite") {
     assertResourceReference(
-      props.path ?? props.texture ?? props.asset ?? props.reference,
+      getSerializedSpriteReference(props),
       "sprite",
       `${propsLocation}.path`
     );
@@ -1344,6 +1407,7 @@ var init_scene = __esm({
     };
     __name(getResourceReferenceTarget, "getResourceReferenceTarget");
     __name(assertResourceReference, "assertResourceReference");
+    __name(getSerializedSpriteReference, "getSerializedSpriteReference");
     isObject = /* @__PURE__ */ __name((value) => value !== null && typeof value === "object" && !Array.isArray(value), "isObject");
     __name(validateComponentReferences, "validateComponentReferences");
     __name(validateEntityReferences, "validateEntityReferences");
@@ -1647,6 +1711,21 @@ var init_storage = __esm({
 });
 
 // ../../src/components/transform.js
+function getEntityWorldPosition(entity) {
+  const position = entity?.GetComponent?.(Transform)?.position;
+  if (!position) return null;
+  let x = position.x, y = position.y;
+  for (let parent = entity.parent; parent; parent = parent.parent) {
+    const transform = parent.GetComponent?.(Transform);
+    if (!transform) continue;
+    const scaledX = x * transform.scale.x;
+    const scaledY = y * transform.scale.y;
+    const cos = Math.cos(transform.rotation), sin = Math.sin(transform.rotation);
+    x = transform.position.x + cos * scaledX - sin * scaledY;
+    y = transform.position.y + sin * scaledX + cos * scaledY;
+  }
+  return new Vector2(x, y);
+}
 var Transform;
 var init_transform = __esm({
   "../../src/components/transform.js"() {
@@ -1741,6 +1820,7 @@ var init_transform = __esm({
         this._properties.scale.y *= scale.y;
       }
     };
+    __name(getEntityWorldPosition, "getEntityWorldPosition");
   }
 });
 
@@ -1764,7 +1844,7 @@ var init_sprite = __esm({
         this._properties.width = width;
         this._properties.height = height;
         this.#image = new Image();
-        this.#image.src = path;
+        this.#image.src = this._properties.path;
       }
       /**
        * The Path to the image. Note: While hosting the game on a server, the path must be relative to the server.
@@ -2311,8 +2391,9 @@ function findSpawnPoint(scene, spawnId) {
   const pending = [...scene.children];
   while (pending.length > 0) {
     const entity = pending.shift();
-    const spawnPoint = entity.components.find((component) => component instanceof SpawnPoint && component.properties.spawnId === spawnId);
-    if (spawnPoint) return entity;
+    if (!isEntityActive(entity)) continue;
+    const marker = entity.components.find((component) => component instanceof SpawnPoint && component.properties.spawnId === spawnId);
+    if (marker) return { entity, marker };
     pending.unshift(...entity.children);
   }
   return null;
@@ -2322,6 +2403,7 @@ var init_sceneTransition = __esm({
   "../../src/components/sceneTransition.js"() {
     init_component();
     init_sceneManager();
+    init_entity();
     init_spawnPoint();
     init_transform();
     init_vec2();
@@ -2336,6 +2418,10 @@ var init_sceneTransition = __esm({
       static {
         __name(this, "SceneTransition");
       }
+      #triggerCollider = null;
+      get triggerCollider() {
+        return this.#triggerCollider;
+      }
       constructor(entity = null) {
         super(entity);
         this._properties = { targetScene: "", spawnPoint: "", trigger: "enter" };
@@ -2348,19 +2434,24 @@ var init_sceneTransition = __esm({
       destroy() {
         this._unbindTrigger?.();
         this._unbindTrigger = null;
+        this.#triggerCollider = null;
         super.destroy();
       }
       /** Bind enter-mode activation to the authored TriggerCollider's overlap events. */
       bindTrigger(collider) {
         if (!collider || collider.role !== "trigger" || typeof collider.on !== "function") return false;
         this._unbindTrigger?.();
-        this._unbindTrigger = collider.on("enter", (payload) => {
-          this.lastActivation = this.OnTriggerEnter(payload.otherEntity).catch((error) => {
-            this.lastError = error;
-            return false;
-          });
-        });
+        this.#triggerCollider = collider;
+        this._unbindTrigger = collider.on("enter", (payload) => this.activateOnEnter(payload.otherEntity));
         return true;
+      }
+      /** Record an enter activation and capture failures for diagnostics. */
+      activateOnEnter(actor) {
+        this.lastActivation = this.OnTriggerEnter(actor).catch((error) => {
+          this.lastError = error;
+          return false;
+        });
+        return this.lastActivation;
       }
       /** Activate an enter-mode transition for the entity that entered its trigger. */
       OnTriggerEnter(actor) {
@@ -2389,29 +2480,31 @@ var init_sceneTransition = __esm({
       async #loadAndTransfer(actor) {
         const targetScene = this.properties.targetScene;
         if (typeof targetScene !== "string" || targetScene.trim() === "") return false;
-        const { SceneLoader: SceneLoader2 } = await Promise.resolve().then(() => (init_sceneLoader(), sceneLoader_exports));
-        const destination = await SceneLoader2.load(targetScene);
-        if (!destination) return false;
         const source = SceneManager.GetActiveScene();
         const previousParent = actor.parent ?? null;
+        const { SceneLoader: SceneLoader2 } = await Promise.resolve().then(() => (init_sceneLoader(), sceneLoader_exports));
+        const reference = globalThis.__neptuneProjectResources && !targetScene.startsWith("/") ? `/${targetScene}` : targetScene;
+        const candidate = await SceneLoader2.load(reference);
+        if (!candidate) return false;
+        const destination = SceneManager.GetScene(candidate.id);
+        const discardCandidate = /* @__PURE__ */ __name(() => {
+          if (SceneManager.removeScene(candidate)) candidate.destroy();
+        }, "discardCandidate");
+        const stale = SceneManager.GetActiveScene() !== source || (actor.parent ?? null) !== previousParent || !this.properties;
+        if (candidate !== destination || stale || destination === source) discardCandidate();
+        if (stale || !destination || destination === source) return false;
         const actorTransform = actor.GetComponent(Transform);
         const previousPosition = actorTransform ? new Vector2(actorTransform.position.x, actorTransform.position.y) : null;
         const previousRotation = actorTransform?.rotation;
         let committed = false;
         try {
           const spawnId = this.properties.spawnPoint;
-          let spawnEntity = null;
-          let spawnTransform = null;
           if (typeof spawnId === "string" && spawnId !== "") {
-            spawnEntity = findSpawnPoint(destination, spawnId);
-            spawnTransform = spawnEntity?.GetComponent(Transform) ?? null;
-            if (!spawnTransform) return false;
-          }
-          if (spawnTransform && !actorTransform) return false;
-          if (spawnTransform) {
-            actorTransform.position = new Vector2(spawnTransform.position.x, spawnTransform.position.y);
-            const spawnPoint = spawnEntity.components.find((component) => component instanceof SpawnPoint);
-            const rotation = SPAWN_FACING_ROTATION[spawnPoint?.properties.facing];
+            const spawn = findSpawnPoint(destination, spawnId);
+            const position = getEntityWorldPosition(spawn?.entity);
+            if (!position || !actorTransform) return false;
+            actorTransform.position = position;
+            const rotation = SPAWN_FACING_ROTATION[spawn.marker.properties.facing];
             if (rotation !== void 0) actorTransform.rotation = rotation;
           }
           if (!SceneManager.TransitionToScene(destination.id, [actor])) return false;
@@ -2443,7 +2536,7 @@ var init_sceneTransition = __esm({
               }
             }
             try {
-              SceneManager.removeScene(destination);
+              if (destination === candidate) discardCandidate();
             } catch (error) {
               this.lastError ??= error;
             }
@@ -2610,7 +2703,7 @@ var init_sceneLoader = __esm({
         const cols = map.width;
         const tileSize = map.tileSize === void 0 ? 64 : map.tileSize;
         const tileset = map.tileset;
-        assertResourceReference(tileset, "tileset", `${path}.tileset`);
+        const tilesetPath = getResourceReferenceTarget(tileset, "tileset", `${path}.tileset`);
         if (!Number.isFinite(tileSize) || tileSize <= 0) {
           throw new ResourceReferenceError("tileset", tileset, `${path}.tileSize`, "tile size must be a positive number", "a tileset with a positive tileSize");
         }
@@ -2622,7 +2715,7 @@ var init_sceneLoader = __esm({
           throw new ResourceReferenceError("tilemap", sourceReference, `${path}.data`, "tilemap data length does not match its dimensions", "a tilemap data array sized to width and height");
         }
         const height = map.height ?? Math.ceil(data.length / cols);
-        const navigationMap = new Tilemap(new Tileset(tileset, tileSize, tileSize), cols, height);
+        const navigationMap = new Tilemap(new Tileset(tilesetPath, tileSize, tileSize), cols, height);
         navigationMap.data = Array.from({ length: cols * height }, (_, index) => {
           const tileId = data[index] ?? 0;
           return tileId === 0 ? -1 : tileId - 1;
@@ -2698,11 +2791,11 @@ var init_sceneLoader = __esm({
           const tid = tileId - 1;
           const tx = tid % texCols * tileSize;
           const ty = Math.floor(tid / texCols) * tileSize;
-          const sprite = ComponentRegistry.create("Sprite", tileset);
+          const sprite = ComponentRegistry.create("Sprite", tilesetPath);
           sprite.width = 1;
           sprite.height = 1;
           sprite.deserialize({
-            path: tileset,
+            path: tilesetPath,
             width: 1,
             height: 1,
             sourceRect: { x: tx, y: ty, width: tileSize, height: tileSize }
@@ -2742,7 +2835,7 @@ var init_sceneLoader = __esm({
               throw new Error(`Invalid component definition on entity '${entity.name}'. Expected a type and props object.`);
             }
             const componentProps = compData.props;
-            const component = compData.type.toLowerCase() === "sprite" ? ComponentRegistry.create(compData.type, componentProps?.path ?? componentProps?.texture ?? componentProps?.asset ?? componentProps?.reference) : ComponentRegistry.create(compData.type);
+            const component = compData.type.toLowerCase() === "sprite" ? ComponentRegistry.create(compData.type, getSerializedSpriteReference(componentProps)) : ComponentRegistry.create(compData.type);
             if (!component) {
               console.warn(`SceneLoader: Unknown component type '${compData.type}' for entity '${entity.name}'`);
             } else if (compData.type === "Transform") {
@@ -6264,6 +6357,15 @@ var Application = class {
   }
   get ruleEngine() {
     return this.#ruleEngine;
+  }
+  /**
+   * Update a visible progress bar in the currently mounted scene UI.
+   * This is presentation state only: saved scene data remains unchanged.
+   * @returns {boolean} False if the bar is not mounted or the value is out of range.
+   */
+  setAuthoredProgress(id, value) {
+    if (this.scene !== this.#authoredUIScene) return false;
+    return this.#authoredUI?.setProgress(id, value) ?? false;
   }
   get audioBuses() {
     return this.#audioBuses;
@@ -16877,6 +16979,7 @@ var PlatformerController = class extends Component {
 // ../../src/nereid/topDownController.js
 init_component();
 init_transform();
+init_sceneTransition();
 init_sceneManager();
 init_entity();
 function boxColliderToCollider(box, options = {}) {
@@ -16954,6 +17057,7 @@ var TopDownController = class extends Component {
   static {
     __name(this, "TopDownController");
   }
+  #pendingDoor = null;
   constructor({ speed = 4, maxSubstep = 0.2, collider = null, obstacles = null } = {}) {
     super();
     if (!Number.isFinite(speed) || speed < 0) throw new TypeError("TopDownController speed must be finite and non-negative");
@@ -16983,6 +17087,13 @@ var TopDownController = class extends Component {
     const dy = normalized.y * this.speed * deltaTime;
     const automatic = obstacles === null ? collectSceneEntries(SceneManager.GetActiveScene(), this.entity) : null;
     const entries = obstacles ?? automatic;
+    const doors = automatic && !this.#pendingDoor ? automatic.flatMap((entry) => {
+      const transition = entry.entity.GetComponent(SceneTransition);
+      const config = transition?.properties;
+      if (config?.trigger !== "enter" || typeof config.targetScene !== "string" || !config.targetScene.trim() || transition.triggerCollider !== entry.collider || !entry.collider.enabled || !(collider.mask & entry.collider.layer) || !(entry.collider.mask & collider.layer)) return [];
+      const { x: x2, y: y2 } = getEntityWorldPosition(entry.entity);
+      return [{ collider: entry.collider, x: x2, y: y2, transition }];
+    }) : [];
     const allEntries = entries.map((entry) => {
       if (entry instanceof Collider || entry instanceof BoxCollider) return { collider: entry instanceof BoxCollider ? boxColliderToCollider(entry) : entry, x: entry.entity?.GetComponent?.(Transform)?.position.x ?? 0, y: entry.entity?.GetComponent?.(Transform)?.position.y ?? 0, entity: entry.entity };
       if (!entry || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) throw new TypeError("Obstacle entries require finite x/y and a collider");
@@ -16996,14 +17107,23 @@ var TopDownController = class extends Component {
     const stepX = dx / steps, stepY = dy / steps;
     let x = transform.position.x, y = transform.position.y;
     const overlaps = /* @__PURE__ */ __name((candidateX, candidateY) => allEntries.some((entry) => collider.overlaps(entry.collider, candidateX, candidateY, entry.x, entry.y)), "overlaps");
+    let entered = null;
     for (let index = 0; index < steps; index++) {
+      const oldX = x, oldY = y;
       const nextX = x + stepX;
       if (!overlaps(nextX, y)) x = nextX;
       const nextY = y + stepY;
       if (!overlaps(x, nextY)) y = nextY;
+      entered = doors.find((door) => !collider.overlaps(door.collider, oldX, oldY, door.x, door.y) && collider.overlaps(door.collider, x, y, door.x, door.y));
+      if (entered) break;
     }
     transform.position.x = x;
     transform.position.y = y;
+    if (entered) {
+      this.#pendingDoor = entered.transition.activateOnEnter(this.entity).finally(() => {
+        this.#pendingDoor = null;
+      });
+    }
     return { x, y };
   }
 };
