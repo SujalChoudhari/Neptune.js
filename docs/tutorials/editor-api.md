@@ -64,4 +64,22 @@ In the scene, set `ProjectBehaviour.module` to `scripts/player.js`, not `scripts
 
 Open an editable scene. In the Hierarchy, open **Add GameObject** and choose **Place Tavern Template**. It places an original blockout with an arrival marker, an unlinked exit, and named Counter, Hearth, and Common Table entities. A placement is one scene edit, so Undo removes the whole branch and Redo brings it back.
 
-Each placement has its own entity, component, and arrival IDs. Rename or edit the instance with the normal hierarchy and Inspector, then save and reopen the scene. The saved branch records `triton:tavern@1` as its source. This is an independent copy; it does not synchronize with other placements or a shared asset. The activity markers are named building blocks, not prewired NPC schedules. The exit has no destination and uses explicit interaction. Linking and testing doors and schedules is a separate authoring step.
+Each placement has its own entity, component, and arrival IDs. Rename or edit the instance with the normal hierarchy and Inspector, then save and reopen the scene. The saved branch records `triton:tavern@1` as its source. This is an independent copy; it does not synchronize with other placements or a shared asset. The activity markers are named building blocks, not prewired NPC schedules. The exit has no destination when placed. New placements include a trigger and default to **Enter**; existing saved exits keep their settings.
+
+### Link two walk-through doors
+
+Save the destination scene with its arrival marker. In the source scene, select **Exit Door** and choose the destination in **targetScene** (for example, `scenes/annex.scene`). In **spawnPoint**, choose the arrival by its ID and entity name. The Inspector lists unique, active entries from the saved destination and flags a broken saved link without changing its ID. **Keep position (no marker)** clears the arrival ID but keeps the destination scene. Repeat in the other scene for the return link. Save both scenes, reopen the starting scene, and walk through both doors in Game View.
+
+Walking into an **Enter** door uses the character's existing Nereid **TopDownController** with automatic scene colliders and the door's TriggerCollider; the links need no per-door script. **Interact** doors still require the project's own interaction handler. Keep arrival markers clear of overlapping door triggers and leave room for the character collider to move. Moving the tavern parent moves its trigger and arrival together; the marker's Facing remains a compass direction in the destination. Walk-through trigger sizes are axis-aligned world units. Linked asset overrides, schedules and native Windows verification are separate.
+
+
+### Check a saved project before browser export
+
+Save your changes, stop Play mode, and choose **Check browser export** in Triton's toolbar. Choose **Run check**. The check starts at the saved Main Scene and follows active, configured doors. If a linked scene, arrival marker, compiled script, project-local map under `maps/`, or local tileset or sprite image under `assets/` is missing, the result names the saved source scene and the relevant entity or tilemap layer. Fix the reference, save and run the check again.
+
+This only reads the project. Passes do not write a browser build, include unsaved edits, verify every asset or certify native packaging. Use the [browser export CLI](../../README.md#export-a-saved-project-to-the-browser) to create the output and rerun the filesystem checks.
+
+
+### Attach a saved tilemap
+
+With Play stopped, open the **Tilemap** panel, select a saved map with a tileset, and click **Add to Scene**. The new layer appears in the Hierarchy. Undo removes the layer from the scene and Redo restores its original ID and map reference. Neither action deletes or repaints the map file. Save the scene to keep the layer.

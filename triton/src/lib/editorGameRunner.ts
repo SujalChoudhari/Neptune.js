@@ -445,25 +445,42 @@ export class EditorGameRunner {
     }
 
     /** Attach an existing project map to the scene as a runtime tilemap layer. */
-    static createTilemapLayer(source: string) {
+    static createTilemapLayer(source: string, restoreId?: string) {
         if (!this.currentScene) return null
         const path = normalizeProjectMapPath(source)
         if (!path) return null
 
         const scene = this.currentScene as Record<string, any>
-        if (!Array.isArray(scene.layers)) scene.layers = []
-        const layerIds = new Set(scene.layers.map((layer: unknown) => isRecord(layer) ? layer.id : null))
+        const layers = Array.isArray(scene.layers) ? scene.layers : []
+        const layerIds = new Set(layers.map((layer: unknown) => isRecord(layer) ? layer.id : null))
         const entityIds = new Set(sceneEntityLists(scene).flatMap(entities => entities.map((entity: unknown) => isRecord(entity) ? entity.id : null)))
-        let id = ""
-        do {
-            id = `tilemap-${Math.random().toString(36).slice(2, 11)}`
-        } while (layerIds.has(id) || entityIds.has(id))
+        const isTaken = (id: string) => layerIds.has(id) || entityIds.has(id)
+        if (restoreId !== undefined && (!restoreId.startsWith("tilemap-") || isTaken(restoreId))) return null
+        let id = restoreId
+        if (id === undefined) {
+            do {
+                id = `tilemap-${Math.random().toString(36).slice(2, 11)}`
+            } while (isTaken(id))
+        }
 
         const name = path.split("/").pop()!.replace(/\.map$/i, "") || "Tilemap"
         const layer = { id, name, type: "tilemap" as const, src: path }
-        scene.layers.push(layer)
+        layers.push(layer)
+        scene.layers = layers
         this.isDirty = true
         return clone(layer)
+    }
+
+    /** Undo attachment without removing other layers or changing an originally absent layers field. */
+    static removeAttachedTilemapLayer(id: string, restoreAbsentLayers: boolean) {
+        const scene = this.currentScene as Record<string, any> | null
+        if (!scene || !Array.isArray(scene.layers)) return false
+        const index = scene.layers.findIndex((layer: unknown) => isRecord(layer) && layer.type === "tilemap" && layer.id === id)
+        if (index < 0) return false
+        scene.layers.splice(index, 1)
+        if (restoreAbsentLayers && !scene.layers.length) delete scene.layers
+        this.isDirty = true
+        return true
     }
 
     /** Mutate the canonical scene document before the game iframe is notified. */

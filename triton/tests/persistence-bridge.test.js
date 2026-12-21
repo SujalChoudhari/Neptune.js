@@ -822,7 +822,7 @@ describe("Triton persistence bridge", () => {
         const icons = new Proxy({}, { get: (_target, key) => String(key) });
         const bundle = bundleSource(path.join(root, "src", "components", "panels", "inspector", "components", "GenericComponentSection.tsx"), [
             "react", "react/jsx-runtime", "lucide-react", "../shared/ComponentSection", "../shared/PropertyRow",
-            "@/components/library", "@/utils/colorUtils", "@/lib/sceneTransitionAuthoring.mjs"
+            "@/components/library", "@/utils/colorUtils", "@/lib/sceneTransitionAuthoring.mjs", "./DestinationMarkerField"
         ]);
         const component = loadBundle(bundle, {
             React: react,
@@ -872,7 +872,7 @@ describe("Triton persistence bridge", () => {
         const genericSectionPath = path.join(root, "src", "components", "panels", "inspector", "components", "GenericComponentSection.tsx");
         const genericSectionBundle = bundleSource(genericSectionPath, [
             "react", "react/jsx-runtime", "lucide-react", "../shared/ComponentSection", "../shared/PropertyRow",
-            "@/components/library", "@/utils/colorUtils", "@/lib/sceneTransitionAuthoring.mjs"
+            "@/components/library", "@/utils/colorUtils", "@/lib/sceneTransitionAuthoring.mjs", "./DestinationMarkerField"
         ]);
         const hookSlots = [];
         let hookIndex = 0;
@@ -1351,7 +1351,7 @@ describe("Triton persistence bridge", () => {
         const genericSectionPath = path.join(root, "src", "components", "panels", "inspector", "components", "GenericComponentSection.tsx");
         const genericSectionBundle = bundleSource(genericSectionPath, [
             "react", "react/jsx-runtime", "lucide-react", "../shared/ComponentSection", "../shared/PropertyRow",
-            "@/components/library", "@/utils/colorUtils", "@/lib/sceneTransitionAuthoring.mjs"
+            "@/components/library", "@/utils/colorUtils", "@/lib/sceneTransitionAuthoring.mjs", "./DestinationMarkerField"
         ]);
         const hookSlots = [];
         let hookIndex = 0;

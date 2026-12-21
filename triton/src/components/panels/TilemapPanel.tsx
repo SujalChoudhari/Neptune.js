@@ -31,7 +31,7 @@ type TilemapBrushMode = 'tile' | 'collision' | 'walkability' | 'terrain' | 'slow
 
 export function TilemapPanel(_props: IDockviewPanelProps) {
     const { nodes, readFile, writeFile, rootPath, refresh } = useFileSystem();
-    const { currentScenePath, loadScene, addTilemapLayer } = useGameContext();
+    const { currentScenePath, isPlaying, loadScene, addTilemapLayer } = useGameContext();
     const mapFiles = useMemo(() => Object.values(nodes)
         .filter((node) => node.type === 'file' && node.name.toLowerCase().endsWith('.map'))
         .sort((a, b) => a.id.localeCompare(b.id)), [nodes]);
@@ -524,12 +524,12 @@ export function TilemapPanel(_props: IDockviewPanelProps) {
                     type="button"
                     className="triton-raised rounded px-2 py-1 text-xs disabled:opacity-50"
                     aria-label="Add tilemap to active scene"
-                    title={!currentScenePath
+                    title={isPlaying ? 'Stop Play before adding a tilemap' : !currentScenePath
                         ? 'Open a scene before adding a tilemap'
                         : !tilemap?.tileset?.trim()
                             ? 'Choose a tileset before adding this map to a scene'
                             : isDirty ? 'Save the map before adding it to the scene' : undefined}
-                    disabled={!tilemap || !mapPath || !tilemap.tileset?.trim() || isDirty || !currentScenePath}
+                    disabled={!tilemap || !mapPath || !tilemap.tileset?.trim() || isDirty || !currentScenePath || isPlaying}
                     onClick={handleAddToScene}
                 >
                     Add to Scene

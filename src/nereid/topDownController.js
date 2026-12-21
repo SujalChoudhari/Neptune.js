@@ -1,6 +1,7 @@
 import { Component } from "../components/component.js";
 import { BoxCollider } from "../components/boxCollider.js";
-import { Transform } from "../components/transform.js";
+import { Transform, getEntityWorldPosition } from "../components/transform.js";
+import { SceneTransition } from "../components/sceneTransition.js";
 import { SceneManager } from "../core/sceneManager.js";
 import { isEntityActive } from "../core/entity.js";
 import { Collider } from "./collider.js";
@@ -87,6 +88,8 @@ function collectSceneEntries(scene, excludedEntity) {
  * BoxCollider components, and subdivides travel to prevent tunneling.
  */
 export class TopDownController extends Component {
+    #pendingDoor = null;
+
     constructor({ speed = 4, maxSubstep = 0.2, collider = null, obstacles = null } = {}) {
         super();
         if (!Number.isFinite(speed) || speed < 0) throw new TypeError("TopDownController speed must be finite and non-negative");
@@ -118,6 +121,15 @@ export class TopDownController extends Component {
         const dy = normalized.y * this.speed * deltaTime;
         const automatic = obstacles === null ? collectSceneEntries(SceneManager.GetActiveScene(), this.entity) : null;
         const entries = obstacles ?? automatic;
+        const doors = automatic && !this.#pendingDoor ? automatic.flatMap(entry => {
+            const transition = entry.entity.GetComponent(SceneTransition);
+            const config = transition?.properties;
+            if (config?.trigger !== "enter" || typeof config.targetScene !== "string" || !config.targetScene.trim()
+                || transition.triggerCollider !== entry.collider || !entry.collider.enabled
+                || !(collider.mask & entry.collider.layer) || !(entry.collider.mask & collider.layer)) return [];
+            const { x, y } = getEntityWorldPosition(entry.entity);
+            return [{ collider: entry.collider, x, y, transition }];
+        }) : [];
         const allEntries = entries.map(entry => {
             if (entry instanceof Collider || entry instanceof BoxCollider) return { collider: entry instanceof BoxCollider ? boxColliderToCollider(entry) : entry, x: entry.entity?.GetComponent?.(Transform)?.position.x ?? 0, y: entry.entity?.GetComponent?.(Transform)?.position.y ?? 0, entity: entry.entity };
             if (!entry || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) throw new TypeError("Obstacle entries require finite x/y and a collider");
@@ -137,14 +149,25 @@ export class TopDownController extends Component {
         const overlaps = (candidateX, candidateY) => allEntries.some(entry =>
             collider.overlaps(entry.collider, candidateX, candidateY, entry.x, entry.y));
 
+        let entered = null;
         for (let index = 0; index < steps; index++) {
+            const oldX = x, oldY = y;
             const nextX = x + stepX;
             if (!overlaps(nextX, y)) x = nextX;
             const nextY = y + stepY;
             if (!overlaps(x, nextY)) y = nextY;
+            entered = doors.find(door =>
+                !collider.overlaps(door.collider, oldX, oldY, door.x, door.y)
+                && collider.overlaps(door.collider, x, y, door.x, door.y));
+            if (entered) break;
         }
         transform.position.x = x;
         transform.position.y = y;
+        if (entered) {
+            this.#pendingDoor = entered.transition.activateOnEnter(this.entity).finally(() => {
+                this.#pendingDoor = null;
+            });
+        }
         return { x, y };
     }
 }

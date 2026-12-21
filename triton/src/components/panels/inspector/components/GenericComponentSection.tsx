@@ -13,6 +13,7 @@ import {
     ThemedTextArea
 } from "@/components/library"
 import { rgbaToHex, hexToRgba, type RGBA } from "@/utils/colorUtils"
+import { DestinationMarkerField } from "./DestinationMarkerField"
 import { isSafeSceneAssetPath } from "@/lib/sceneTransitionAuthoring.mjs"
 
 // Recursive Property Renderer
@@ -344,6 +345,7 @@ export const GenericComponentSection: React.FC<GenericComponentSectionProps> = (
 
     // Logic: Extract 'param' to flatten it, keep others as is.
     const { param, ...rootProps } = safeData
+    if (type === "SceneTransition" && !("spawnPoint" in rootProps)) rootProps.spawnPoint = ""
     // Unknown components may carry legacy enabled data, but their runtime does not
     // promise to honor it; do not present an editable control that does nothing.
     if (!onToggleActive) delete rootProps.enabled
@@ -433,7 +435,14 @@ export const GenericComponentSection: React.FC<GenericComponentSectionProps> = (
             )}
 
             {/* Root Properties */}
-            {Object.entries(processedRoot).map(([key, value]) => (
+            {Object.entries(processedRoot).map(([key, value]) => type === "SceneTransition" && key === "spawnPoint" ? (
+                <DestinationMarkerField
+                    key={key}
+                    target={rootProps.targetScene}
+                    value={typeof value === "string" ? value : ""}
+                    onChange={val => handleUpdate(rootProps, key, val, rootVirtuals, false)}
+                />
+            ) : (
                 <PropertyField
                     key={key}
                     label={key}

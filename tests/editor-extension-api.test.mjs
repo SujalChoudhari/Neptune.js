@@ -131,7 +131,9 @@ test("authored UI scene data validates and survives runtime scene load and seria
     ComponentRegistry.register("BoxCollider", BoxCollider);
     const source = {
         type: "scene", version: "1.0.0", schemaVersion: 1, id: "ui-scene", name: "UI Scene",
-        ui: { version: 1, elements: [{ id: "title", type: "text", x: 0, y: 12, anchor: { x: "center", y: "top" }, text: "Welcome", zIndex: 5 }] },
+        ui: { version: 1, elements: [{ id: "title", type: "text", x: 0, y: 12, anchor: { x: "center", y: "top" }, text: "Welcome", zIndex: 5 },
+            { id: "energy", type: "progress", text: "Energy", max: 10, value: 4 },
+            { id: "quests", type: "list", text: "Quests", items: ["Light the lantern", "Return"] }] },
         entities: [{ id: "wall", name: "Wall", components: [
             { type: "Transform", props: { position: { x: 3, y: 4 } } },
             { type: "BoxCollider", props: { size: { x: 2, y: 1 } } }
@@ -151,5 +153,18 @@ test("authored UI scene data validates and survives runtime scene load and seria
     host.dispose();
     SceneManager.removeScene(scene);
     assert.throws(() => SceneLoader.validate({ ...source, ui: { version: 1, elements: [{ id: "bad", type: "text", color: "url(javascript:alert(1))" }] } }), /color\/background/);
+    const savedItems = savedScene.ui.elements.find(element => element.id === "quests").items;
+    assert.deepEqual(savedItems, ["Light the lantern", "Return"]);
+    assert.notStrictEqual(savedItems, source.ui.elements[2].items);
+    const list = { id: "quests", type: "list", text: "Quests", items: [] };
+    assert.deepEqual(validateAuthoredUI({ version: 1, elements: [list] }).elements[0].items, []);
+    for (const [props, error] of [[{ text: " " }, /text must name the list/], [{ items: "not a list" }, /items must/],
+        [{ items: [" "] }, /items must/], [{ items: [7] }, /items must/], [{ items: Array(33).fill("item") }, /items must/]]) {
+        assert.throws(() => SceneLoader.validate({ ...source, ui: { version: 1, elements: [{ ...list, ...props }] } }), error);
+    }
+    const bar = { id: "energy", type: "progress", text: "Energy", max: 10, value: 4 };
+    for (const [props, error] of [[{ value: 11 }, /value must/], [{ max: 0 }, /max must/], [{ text: " " }, /text must name/]]) {
+        assert.throws(() => SceneLoader.validate({ ...source, ui: { version: 1, elements: [{ ...bar, ...props }] } }), error);
+    }
     ComponentRegistry.clear();
 });

@@ -10,6 +10,12 @@ The current goal is to finish a coherent 2D engine and prove it with a small pla
 
 The user's final product scope is now locked in [release one scope](docs/LOCKED-SCOPE.md), based on the supplied 2.5D ARPG SRS. It retains 2D simulation and the existing architecture, while explicitly adding elevation, WebGL2 presentation, lighting, streamed worlds and integrated simulation/NPC/narrative authoring. That contract controls future feature scope; this README's capability statements describe what exists today.
 
+## December 2026 project snapshot
+
+Neptune is on pause after this snapshot, not marked release-one complete. This branch contains the playable Emberfall Expedition, the beginner tutorials, and the tested Triton work for walk-through scene links, browser export preflight, tilemap attachment Undo/Redo, and responsive HUD widgets. Triton is source you can build locally; it is not a newly packaged Windows download.
+
+To pick up later, read the [implementation plan](docs/IMPLEMENTATION-PLAN.md) and start with the unmet [release gates](docs/LOCKED-SCOPE.md). The current Windows package, a fresh creator building a second village from the docs, and the remaining roadmap are still open.
+
 ## Development setup
 
 Use Node.js 24 LTS and Yarn Classic 1.22.x. Install from the committed lockfiles:
@@ -48,7 +54,11 @@ The destination must be a new folder outside the project, with an existing paren
 
 Use an exact-case, project-relative `.scene` or `.scn` file under `scenes/`. The CLI copies `.scene`, `.scn`, `.map` and JSON in `scenes/`; maps and JSON in `maps/`; PNG, JPEG, WebP, SVG, WAV, MP3, OGG and JSON in `assets/`; JSON in `data/`; and JavaScript in `scripts/`. Paths and nested directories are preserved. Use project-relative references and keep only files you intend to ship in these formats in those folders. Hidden files, dependency folders, TypeScript sources and unrelated top-level files are not included. The engine LICENSE is included unchanged; include any notices required by your project assets before sharing the export.
 
-Compile TypeScript behaviours first with `npm run build:project-module -- <project-folder> <entry.ts> <output.js>`, putting the output in `scripts/` and pointing the scene's ProjectBehaviour at that JavaScript file. Runtime modules must be self-contained. Before creating the output folder, the CLI checks the saved Main Scene against the runtime scene schema and verifies that its configured ProjectBehaviour modules are included with exact-case paths. It does not execute those scripts during export. The CLI does not package custom webpages, validate every asset or secondary scene, or integrate with Triton's Windows UI; keep using `export:emberfall` for Emberfall's custom title menu and both sample routes.
+Compile TypeScript behaviours first with `npm run build:project-module -- <project-folder> <entry.ts> <output.js>`, putting the output in `scripts/` and pointing the scene's ProjectBehaviour at that JavaScript file. Runtime modules must be self-contained. Before creating the output folder, the CLI checks the saved Main Scene and scenes reachable through active, configured SceneTransition components. Use stable, unique scene IDs, exact-case destination paths under `scenes/`, and a unique active destination SpawnPoint with a Transform. Leave the entry ID blank to keep the traveler’s position. Links back to an already checked scene work, including two-way doors; self-links are rejected. If a link is broken, the error names the source scene and entity. The preflight checks at most 256 reachable scenes and verifies that their configured ProjectBehaviour modules are included without executing them. Reachable local tilemaps under `maps/` and the tileset images they name under `assets/` must match exported filenames exactly. Saved Sprite images under `assets/` must match the exact exported image path, not a different file type. Missing local maps and image references are listed together (up to 20 details per check), with the saved scene and layer or entity for each. Tileset paths are relative to the game root, not the map folder. This check accepts up to 256 distinct maps and rejects map JSON larger than 8 MiB; it does not decode images or validate remote or runtime-generated references.
+
+In Triton, use **Check browser export** in the toolbar before running the CLI. It checks saved scenes only, so save your changes first. It reports broken reachable links, missing project-local tilemaps, tileset and sprite images, and missing compiled modules without writing project or export files. The check does not create the export or replace the CLI's filesystem checks.
+
+The CLI does not package custom webpages or verify every asset or scene loaded only by a script. Keep using `export:emberfall` for Emberfall's custom title menu and both sample routes.
 
 The Triton production frontend build also emits the same launcher files under `triton/dist/neptune-export/`, ready for use by a future editor export command. The kit alone is not a game: the command still needs to copy the selected project's manifest and runtime files.
 

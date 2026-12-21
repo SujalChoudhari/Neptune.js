@@ -39,6 +39,7 @@ interface FileSystemContextType {
     isLoading: boolean;
     loadProject: (path: string, preserveNavigation?: boolean) => Promise<void>;
     refresh: () => Promise<void>;
+    scanSavedFiles: () => Promise<Record<string, FileSystemNode>>;
     navigateTo: (folderId: string) => void;
     navigateUp: () => void;
     getChildren: (id: string) => FileSystemNode[];
@@ -130,13 +131,16 @@ export function FileSystemProvider({ children }: { children: ReactNode }) {
         }
     }, []);
 
+    const scanSavedFiles = useCallback(() =>
+        invoke<Record<string, FileSystemNode>>("scan_project", { path: "." }), []);
+
     const loadProject = useCallback(async (path: string, preserveNavigation?: boolean) => {
         setIsLoading(true);
         try {
             // The native side owns the selected absolute root. Filesystem
             // commands use project-relative paths so renderer input cannot
             // escape that capability.
-            const data = await invoke<Record<string, FileSystemNode>>("scan_project", { path: "." });
+            const data = await scanSavedFiles();
             setNodes(data);
             setRootPath(path);
             if (!preserveNavigation) {
@@ -151,7 +155,7 @@ export function FileSystemProvider({ children }: { children: ReactNode }) {
         } finally {
             setIsLoading(false);
         }
-    }, []);
+    }, [scanSavedFiles]);
 
     const refresh = useCallback(async () => {
         if (rootPath) {
@@ -326,6 +330,7 @@ export function FileSystemProvider({ children }: { children: ReactNode }) {
             duplicateNode,
             readFile,
             writeFile,
+            scanSavedFiles,
             readProject,
             writeProject,
             readScene,

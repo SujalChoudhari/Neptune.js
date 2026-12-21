@@ -29,7 +29,7 @@ export class Sprite extends Renderable {
         this._properties.width = width;
         this._properties.height = height;
         this.#image = new Image();
-        this.#image.src = path;
+        this.#image.src = this._properties.path;
 
     }
 

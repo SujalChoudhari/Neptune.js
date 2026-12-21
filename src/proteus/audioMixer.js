@@ -1,6 +1,10 @@
 import { MusicManager } from "./musicManager.js";
 import { SoundPool } from "./soundPool.js";
 
+function normalizeGain(value) {
+    return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+}
+
 /**
  * AudioMixer provides centralized audio control.
  * Manages separate channels for music, SFX, and UI sounds.
@@ -114,13 +118,13 @@ export class AudioMixer {
     }
 
     /**
-     * Set channel volume.
+     * Set channel volume. Non-finite gains mute that channel.
      * @param {string} channel 
      * @param {number} volume 
      */
     setChannelVolume(channel, volume) {
         if (this.channels[channel]) {
-            this.channels[channel].volume = Math.max(0, Math.min(1, volume));
+            this.channels[channel].volume = normalizeGain(volume);
             this._updateMusicVolume();
         }
     }
@@ -138,11 +142,11 @@ export class AudioMixer {
     }
 
     /**
-     * Set master volume.
+     * Set master volume. Non-finite gains mute all channels.
      * @param {number} volume 
      */
     setMasterVolume(volume) {
-        this.masterVolume = Math.max(0, Math.min(1, volume));
+        this.masterVolume = normalizeGain(volume);
         this._updateMusicVolume();
     }
 

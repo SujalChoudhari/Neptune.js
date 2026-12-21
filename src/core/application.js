@@ -136,6 +136,16 @@ export class Application {
         return this.#ruleEngine;
     }
 
+    /**
+     * Update a visible progress bar in the currently mounted scene UI.
+     * This is presentation state only: saved scene data remains unchanged.
+     * @returns {boolean} False if the bar is not mounted or the value is out of range.
+     */
+    setAuthoredProgress(id, value) {
+        if (this.scene !== this.#authoredUIScene) return false;
+        return this.#authoredUI?.setProgress(id, value) ?? false;
+    }
+
     get audioBuses() {
         return this.#audioBuses;
     }

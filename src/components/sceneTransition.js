@@ -1,7 +1,8 @@
 import { Component } from "./component.js";
 import { SceneManager } from "../core/sceneManager.js";
+import { isEntityActive } from "../core/entity.js";
 import { SpawnPoint } from "./spawnPoint.js";
-import { Transform } from "./transform.js";
+import { Transform, getEntityWorldPosition } from "./transform.js";
 import { Vector2 } from "../math/vec2.js";
 
 const SPAWN_FACING_ROTATION = Object.freeze({
@@ -15,8 +16,9 @@ function findSpawnPoint(scene, spawnId) {
     const pending = [...scene.children];
     while (pending.length > 0) {
         const entity = pending.shift();
-        const spawnPoint = entity.components.find(component => component instanceof SpawnPoint && component.properties.spawnId === spawnId);
-        if (spawnPoint) return entity;
+        if (!isEntityActive(entity)) continue;
+        const marker = entity.components.find(component => component instanceof SpawnPoint && component.properties.spawnId === spawnId);
+        if (marker) return { entity, marker };
         pending.unshift(...entity.children);
     }
     return null;
@@ -24,6 +26,10 @@ function findSpawnPoint(scene, spawnId) {
 
 /** Serializable destination and trigger settings for an authored scene transition. */
 export class SceneTransition extends Component {
+    #triggerCollider = null;
+
+    get triggerCollider() { return this.#triggerCollider; }
+
     constructor(entity = null) {
         super(entity);
         this._properties = { targetScene: "", spawnPoint: "", trigger: "enter" };
@@ -37,6 +43,7 @@ export class SceneTransition extends Component {
     destroy() {
         this._unbindTrigger?.();
         this._unbindTrigger = null;
+        this.#triggerCollider = null;
         super.destroy();
     }
 
@@ -44,13 +51,18 @@ export class SceneTransition extends Component {
     bindTrigger(collider) {
         if (!collider || collider.role !== "trigger" || typeof collider.on !== "function") return false;
         this._unbindTrigger?.();
-        this._unbindTrigger = collider.on("enter", payload => {
-            this.lastActivation = this.OnTriggerEnter(payload.otherEntity).catch(error => {
-                this.lastError = error;
-                return false;
-            });
-        });
+        this.#triggerCollider = collider;
+        this._unbindTrigger = collider.on("enter", payload => this.activateOnEnter(payload.otherEntity));
         return true;
+    }
+
+    /** Record an enter activation and capture failures for diagnostics. */
+    activateOnEnter(actor) {
+        this.lastActivation = this.OnTriggerEnter(actor).catch(error => {
+            this.lastError = error;
+            return false;
+        });
+        return this.lastActivation;
     }
 
     /** Activate an enter-mode transition for the entity that entered its trigger. */
@@ -85,12 +97,24 @@ export class SceneTransition extends Component {
         const targetScene = this.properties.targetScene;
         if (typeof targetScene !== "string" || targetScene.trim() === "") return false;
 
-        const { SceneLoader } = await import("../core/sceneLoader.js");
-        const destination = await SceneLoader.load(targetScene);
-        if (!destination) return false;
-
         const source = SceneManager.GetActiveScene();
         const previousParent = actor.parent ?? null;
+        const { SceneLoader } = await import("../core/sceneLoader.js");
+        // Like project scripts, authored scene paths are project-relative in Triton.
+        const reference = globalThis.__neptuneProjectResources && !targetScene.startsWith("/")
+            ? `/${targetScene}` : targetScene;
+        const candidate = await SceneLoader.load(reference);
+        if (!candidate) return false;
+        // Revisiting an authored ID reuses its runtime instance, without keeping
+        // duplicate registrations or resetting a room's live state.
+        const destination = SceneManager.GetScene(candidate.id);
+        const discardCandidate = () => {
+            if (SceneManager.removeScene(candidate)) candidate.destroy();
+        };
+        const stale = SceneManager.GetActiveScene() !== source || (actor.parent ?? null) !== previousParent
+            || !this.properties;
+        if (candidate !== destination || stale || destination === source) discardCandidate();
+        if (stale || !destination || destination === source) return false;
         const actorTransform = actor.GetComponent(Transform);
         const previousPosition = actorTransform
             ? new Vector2(actorTransform.position.x, actorTransform.position.y)
@@ -100,19 +124,12 @@ export class SceneTransition extends Component {
 
         try {
             const spawnId = this.properties.spawnPoint;
-            let spawnEntity = null;
-            let spawnTransform = null;
             if (typeof spawnId === "string" && spawnId !== "") {
-                spawnEntity = findSpawnPoint(destination, spawnId);
-                spawnTransform = spawnEntity?.GetComponent(Transform) ?? null;
-                if (!spawnTransform) return false;
-            }
-
-            if (spawnTransform && !actorTransform) return false;
-            if (spawnTransform) {
-                actorTransform.position = new Vector2(spawnTransform.position.x, spawnTransform.position.y);
-                const spawnPoint = spawnEntity.components.find(component => component instanceof SpawnPoint);
-                const rotation = SPAWN_FACING_ROTATION[spawnPoint?.properties.facing];
+                const spawn = findSpawnPoint(destination, spawnId);
+                const position = getEntityWorldPosition(spawn?.entity);
+                if (!position || !actorTransform) return false;
+                actorTransform.position = position;
+                const rotation = SPAWN_FACING_ROTATION[spawn.marker.properties.facing];
                 if (rotation !== undefined) actorTransform.rotation = rotation;
             }
 
@@ -146,7 +163,7 @@ export class SceneTransition extends Component {
                     }
                 }
                 try {
-                    SceneManager.removeScene(destination);
+                    if (destination === candidate) discardCandidate();
                 } catch (error) {
                     this.lastError ??= error;
                 }

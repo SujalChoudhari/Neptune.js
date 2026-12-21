@@ -1,17 +1,9 @@
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createReadStream } from 'node:fs';
 import { buildProjectLauncher } from './project-export-launcher.mjs';
 import { Storage } from '../src/core/storage.js';
-import { SceneLoader } from '../src/core/sceneLoader.js';
-import { validateProjectModulePath } from '../src/scripts/projectBehaviour.js';
-
-const runtimeLayout = {
-    scenes: /\.(scene|scn|map|json)$/i,
-    maps: /\.(map|json)$/i,
-    assets: /\.(png|jpe?g|webp|svg|wav|mp3|ogg|json)$/i,
-    scripts: /\.js$/,
-    data: /\.json$/i
-};
+import { runtimeLayout, preflightBrowserExport, MAX_EXPORT_MAP_BYTES } from './project-export-preflight.mjs';
 
 function within(root, target) {
     const rel = path.relative(root, target);
@@ -36,46 +28,6 @@ async function collectFiles(root, folder, pattern, collected) {
     }
 }
 
-function validateStartupModules(entities, collected, scenePath) {
-    if (!Array.isArray(entities)) return;
-    for (const entity of entities) {
-        const components = Array.isArray(entity?.components) ? entity.components : [];
-        for (const component of components) {
-            if (component?.type !== 'ProjectBehaviour') continue;
-            const module = component.props?.module;
-            if (module === undefined || module === '') continue;
-            const location = `${scenePath}: entity "${entity.name || 'Entity'}"`;
-            let target;
-            try {
-                target = validateProjectModulePath(module);
-            } catch (error) {
-                throw new Error(`${location}: ${error.message}. Point it to compiled JavaScript under scripts/.`, { cause: error });
-            }
-            if (!collected.has(target)) {
-                throw new Error(`${location}: ProjectBehaviour module ${target} is not included in the export. Compile it under scripts/ and check spelling and case.`);
-            }
-        }
-        validateStartupModules(entity?.children, collected, scenePath);
-    }
-}
-
-async function validateMainScene(source, mainScene, collected) {
-    let scene;
-    try {
-        scene = SceneLoader.validate(JSON.parse(await readFile(path.join(source, mainScene), 'utf8')));
-    } catch (error) {
-        throw new Error(`Invalid Main Scene ${mainScene}: ${error.message}`, { cause: error });
-    }
-    validateStartupModules(scene.entities, collected, mainScene);
-    if (Array.isArray(scene.layers)) {
-        for (const layer of scene.layers) {
-            if (['object_layer', 'main', 'parallax'].includes(layer?.type)) {
-                validateStartupModules(layer.entities, collected, mainScene);
-            }
-        }
-    }
-}
-
 async function exportProject(manifestArgument, destinationArgument) {
     const manifestPath = path.resolve(manifestArgument);
     if (!/\.npt$/i.test(manifestPath) || !(await lstat(manifestPath)).isFile()) {
@@ -95,17 +47,20 @@ async function exportProject(manifestArgument, destinationArgument) {
         throw new Error(`Invalid project manifest ${path.basename(manifestPath)}: ${error.message}`, { cause: error });
     }
     const { mainScene } = project;
-    if (typeof mainScene !== 'string' || /[:\\\\?#%\x00-\x1f]/.test(mainScene) ||
-        !/^scenes\/.+\.(scene|scn)$/i.test(mainScene) || mainScene.split('/').some(part => !part || part.startsWith('.'))) {
-        throw new Error('Set mainScene to a project-relative .scene or .scn file under scenes/');
-    }
     const collected = new Set();
     for (const [folder, suffixes] of Object.entries(runtimeLayout)) {
         await collectFiles(source, folder, suffixes, collected);
     }
-    if (!collected.has(mainScene)) throw new Error(`Main scene not found: ${mainScene} (check spelling and case)`);
-
-    await validateMainScene(source, mainScene, collected);
+    await preflightBrowserExport(mainScene, collected,
+        async relative => JSON.parse(await readFile(path.join(source, relative), 'utf8')),
+        async relative => {
+            const chunks = [];
+            const stream = createReadStream(path.join(source, relative), { end: MAX_EXPORT_MAP_BYTES });
+            for await (const chunk of stream) chunks.push(chunk);
+            const bytes = Buffer.concat(chunks);
+            if (bytes.length > MAX_EXPORT_MAP_BYTES) throw new Error('saved map exceeds the 8 MiB preflight limit');
+            return bytes.toString('utf8');
+        });
 
     const launcher = await buildProjectLauncher();
     await mkdir(destination);

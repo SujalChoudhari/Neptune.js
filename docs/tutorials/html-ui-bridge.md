@@ -2,6 +2,59 @@
 
 Neptune's HTML UI bridge connects a game running in a window or iframe with a separate HTML interface. It uses versioned `postMessage` messages, validates the sender and exact origin, and accepts only action names explicitly allowlisted by the game.
 
+## A progress bar in a saved scene
+
+For a HUD that lives in the game window, add this to the saved scene JSON. The
+same authored element appears in Triton's Scene View and in the browser game;
+it doesn't need an iframe or a message bridge.
+
+```json
+{
+  "ui": {
+    "version": 1,
+    "elements": [
+      {
+        "id": "lantern", "type": "progress", "text": "Lantern charge",
+        "x": 12, "y": 12, "width": 160, "height": 12, "value": 3, "max": 5
+      }
+    ]
+  }
+}
+```
+
+`text` is the accessible label. Once the scene's UI is visible during play,
+call `game.setAuthoredProgress("lantern", 4)` on your game Application.
+It returns false if the bar is not mounted or the value is outside its saved
+range. Live values change only the current HUD; they do not rewrite the scene,
+alter gameplay state, or persist across scene mounts.
+
+## A text list in a saved scene
+
+Add a named list to the same `ui.elements` array, for example:
+
+```json
+{
+  "id": "objectives", "type": "list", "text": "Village objectives",
+  "items": ["Light the lantern", "Return to the gate"],
+  "x": 12, "y": 38, "width": 180, "height": 96
+}
+```
+
+`text` names the list for assistive technology; it is not a visible heading.
+`items` holds up to 32 plain-text entries, each 1 to 256 characters, and can
+be empty. The list appears in Scene View and the game, is not interactive, and
+does not track quest state. Long words wrap; give the list enough height for
+its items because content beyond the authored bounds is clipped.
+
+Set `"fitWidth": true` on a widget to use its saved `width` as a maximum.
+On a narrow screen it shrinks to the space around its horizontal anchor:
+left and right anchors keep their non-negative `x` inset; centered anchors
+keep their signed offset and reserve the same space on either side of the
+anchor. For example, a 480-pixel list with a 12-pixel left inset becomes
+308 pixels wide in a 320-pixel host. The same layout runs in Scene View
+and the exported game. Height, saved width and older fixed-width widgets
+are unchanged.
+
 ## Install the game-side bridge
 
 ```js

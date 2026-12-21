@@ -1,5 +1,9 @@
 import { getResourceReferenceTarget, ResourceReferenceError } from "../core/scene.js";
 
+function normalizeGain(value) {
+    return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+}
+
 /**
  * SoundPool manages pooled sound effects for efficient playback.
  * Creates multiple instances of the same sound for overlapping play.
@@ -28,12 +32,12 @@ export class SoundPool {
 
     /**
      * Play the sound effect.
-     * @param {number} volumeMultiplier - Volume multiplier (0 to 1).
+     * @param {number} volumeMultiplier - Volume multiplier (clamped to 0–1; non-finite values mute).
      */
     play(volumeMultiplier = 1.0) {
         const audio = this.pool[this.currentIndex];
         audio.currentTime = 0;
-        audio.volume = this.volume * volumeMultiplier;
+        audio.volume = this.volume * normalizeGain(volumeMultiplier);
         audio.play().catch(() => { });
 
         this.currentIndex = (this.currentIndex + 1) % this.pool.length;
@@ -41,10 +45,10 @@ export class SoundPool {
 
     /**
      * Set base volume for all sounds in pool.
-     * @param {number} vol 
+     * @param {number} vol - Base volume (clamped to 0–1; non-finite values mute).
      */
     setVolume(vol) {
-        this.volume = Math.max(0, Math.min(1, vol));
+        this.volume = normalizeGain(vol);
     }
 
     /**

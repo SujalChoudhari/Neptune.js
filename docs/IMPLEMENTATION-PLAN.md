@@ -654,3 +654,108 @@ No 3D, alternate isometric/rotating world mode, WebGPU, multiplayer, global flui
 - **Regression:** Before the fix, explicit unload returned false while a request was in flight. The request could still attach its entities after the caller tried to unload it.
 - **Focused proof:** Explicit unload now aborts that request. A late result cannot attach its spawn or disturb a replacement request; another coordinate still finishes normally. Eight chunk/portal tests passed.
 - **Night handoff:** The new tavern's nested marker still needs a translated-parent regression and round-trip door traversal after save/reopen. No tavern or scene transition code changed in this pass.
+
+### EDIT-03 / WORLD-03: Walk-through links for the tavern starter
+- **Scope:** S03/S15, December 8, 2026 IST. New tavern exits include an editable Enter trigger. An existing Nereid TopDownController using automatic scene colliders activates a linked door on entry without a per-door script; Interact remains explicit and existing authored scenes are not migrated.
+- **Files:** `src/components/sceneTransition.js`, `src/components/transform.js`, `src/nereid/topDownController.js`, `triton/src/lib/tavernTemplate.ts`, `tests/scene-transition.test.js`, `triton/tests/inspector-browser-smoke.test.js`, `tests/emberfall-expedition-browser.test.js`, `docs/tutorials/editor-api.md` and this record.
+- **Regressions and evidence:** The nested-marker test failed when a child offset was treated as a scene coordinate, then passed with parent position, rotation and scale applied. Walking through a nested trigger and returning preserves the actor and original scene instance; Triton resolves destination paths from the project root. The Chromium editor smoke reopens the relocated tavern after saving its Inspector links through native-command stubs, then uses ordinary arrow keys to go to the annex and return to the correct scene position and facing.
+- **Remaining:** Native Windows, exported multi-map authoring, destination-marker picker/validation, editable linked overrides and schedules remain open. Next, make valid destination IDs discoverable in the Inspector and diagnose missing links before Play.
+
+### EDIT-03 / WORLD-03: Pick and validate a door's destination marker
+- **Status:** Claimed December 11, 2026 IST by Nish. Full S03/S15 remain open.
+- **Files:** `triton/src/components/panels/inspector/components/{GenericComponentSection,DestinationMarkerField}.tsx`, `triton/src/lib/sceneTransitionAuthoring.{mjs,d.mts}`, `triton/tests/{scene-transition-authoring,inspector-browser-smoke,persistence-bridge}.test.js`, `scripts/test.js`, `docs/tutorials/editor-api.md`, and this record.
+- **Contract:** Discover saved destination scene markers, including object layers and nested active entities. Flag self-targets, which the runtime rejects. Keep the existing serialized ID, allow blank, and diagnose unavailable or ambiguous links without silently rewriting them.
+- **Acceptance:** Pick the annex entry in the Inspector and walk the saved round trip after reload. Verify broken destination IDs can be inspected and repaired, and a slow read cannot surface markers from the previous scene.
+- **Focused evidence:** The same Chromium authoring check failed against the previous Inspector at the missing selector, then passed on this increment. It picked the annex marker, showed broken links and an unreadable scene, kept the saved ID across scene changes, ignored a late read, and used normal arrow keys for a round trip after save/reopen through stubbed native commands. The authored marker reader also covers inactive trees, duplicate IDs, unsupported layers, and entries without a Transform.
+- **Remaining:** Native Windows persistence and a standalone multi-map export remain unverified. Next, exercise an authored multi-map project from browser export and preflight reachable destination links.
+
+### SHIP-01 / WORLD-03: Preflight reachable door links for browser export
+- **Claim:** December 12, 2026 IST, Nish. S03/S17. CLI and shared authored-scene inspection, not native packaging.
+- **Files:** `scripts/export-project.mjs`, `src/core/sceneObjectData.js`, `triton/src/lib/sceneTransitionAuthoring.mjs`, `tests/project-export-browser.test.js`, `README.md` and this record.
+- **Contract:** Follow saved door links from Main Scene, one read per reachable scene, preserving legal return cycles. Report missing scenes, invalid or ambiguous entries, and blocked project modules before creating the output directory.
+- **Acceptance:** Export a scene and its nested annex under a URL subdirectory, then walk both directions using regular input on a host containing no editor or repository files. Separately reject invalid reachable links and missing destination behaviour scripts.
+- **Focused proof:** The previous CLI accepted a missing annex and a reachable missing behaviour script. The new browser test rejects those and invalid entry/identity cases, then exports a cyclic pair with a nested arrival marker, moves both ways by arrow key from a static subdirectory, and confirms that no request leaves the exported game. A separate test exercises the 256-scene ceiling. Draft scenes outside the reachable graph are still copied but not checked.
+- **Remaining:** Native Windows export UI, references created at runtime by scripts, and independent second-village authoring remain open. Next, bring this shared preflight into the editor's export flow without changing browser runtime semantics.
+
+### SHIP-01 / QA-01: Check browser export from Triton
+- **Claim:** December 13, 2026 IST, Nish. From the editor, preflight saved Main Scene and its reachable door links before CLI export. No native packaging or new copy operation.
+- **Ownership:** Shared export preflight and CLI adapter, Triton toolbar/dialog, existing export and browser editor regressions, and creator docs.
+- **Acceptance:** A saved broken downstream link identifies its source in the editor; after a saved correction, the two-way graph passes without changing any project files. CLI and editor use the same validation rules.
+- **Focused proof:** The CLI previously wrote an export for a linked scene containing a malformed component the runtime could not construct. It now names that file and object before writing. Chromium used real Triton controls with stubbed native commands: the saved tavern was playable in both directions, a wrong-case saved return link blocked the toolbar check, and the corrected graph passed after two scene reads and no writes. A separate CLI fixture played the exported pair on an isolated static host.
+- **Remaining:** The editor check does not create a build or certify native filesystem/export behavior. The CLI still owns export output and copy-time filesystem checks; native packaging and the independent creator gate remain open.
+
+### SHIP-01 / QA-01: Preflight saved tilemap files in reachable scenes
+- **Claim:** December 14, 2026 IST, Nish. Shared CLI and Triton checks against the export inventory; no runtime or native changes.
+- **Contract:** Check explicit project-local tilemap layers under `maps/` in each reachable saved scene. Resolve the same string/object target the runtime uses and preserve exact filename case in the inventory. Name the saved scene, layer and reference when no copied file matches. Do not check unrelated draft scenes or claim to validate map contents, nested tilesets, remote references or script-created assets.
+- **Acceptance:** An incorrectly cased map referenced by an annex fails before CLI output or editor writes. After the path is fixed, the standalone export loads tile data and supports ordinary-input travel both ways on a static subdirectory host.
+
+### Active increment: SHIP-01 / QA-01 saved tileset preflight
+
+Scope: Check exact-case project-local `assets/` tileset image references in saved
+`maps/` tilemaps belonging to reachable scenes. Like the browser loader, resolve
+these references relative to the exported game, not relative to the map file.
+Read each map at most once per check, limit the number of maps and the size of
+each JSON payload, and name the scene, layer, map and image when a reference
+fails. No asset decoding, external URL checks, or inspection of runtime-created
+maps. Keep the editor check read-only using its existing selected-project reader.
+
+Files: shared export preflight and its CLI/editor adapters, runtime tilemap
+loading, and the existing standalone-export and Triton inspector regressions.
+Verify both failure before output and corrected loading at an isolated static URL.
+
+### SHIP-01 / QA-01: Preflight local sprite images
+
+- **Increment:** CLI and Triton check saved Sprite references under `assets/`
+  against the exact-case export inventory in Main and reachable scenes.
+  A wrong-case path on a nested entity names the scene and entity before output.
+- **Related fix:** Construct sprites with the normalized resource target so an
+  object-form texture reference loads the image rather than requesting
+  `[object Object]`. Keep the serialized path and legacy aliases unchanged.
+- **Acceptance:** Repair the authored path, then load the image after traversing
+  to the annex in an isolated static export. The Triton toolbar checks the same
+  saved scene without writing it. External images, runtime-created references,
+  native Windows and the independent creator gate remain outside this check.
+
+### SHIP-01 / QA-01: Report multiple saved asset issues together
+
+- CLI and Triton collect missing local tilemap and image references in reachable scenes.
+  The report names each scene and layer or entity, shows up to 20 diagnostic
+  lines, and counts any omitted issues. Broken scene links or malformed saved
+  data still stop traversal before export.
+- A saved Sprite cannot pass preflight by pointing to an existing non-image
+  asset. Repair the authored references and verify export from a case-sensitive
+  static subdirectory and a read-only Triton toolbar check. This does not decode
+  image contents, validate external assets, or close native Windows gates.
+
+### GUI-01 / GUI-02: Authored progress bars and capture focus
+
+- **Claimed:** Dec 18, 2026 IST, Nish. Ownership: authoredUi.js and its declaration, Application's existing authored UI mount, HTML UI guide, authored UI/editor serialization/export browser tests.
+- Use a version-1 named progress element with finite bounds and the shared Scene View/Game renderer. Keep live values separate from saved scene data. Gameplay capture toggles must not remove an enabled game button from the keyboard tab order.
+- **Evidence target:** Scene data survives save/reopen, preview shares layout, and a normal keypress changes the named native bar in a standalone export without rewriting the scene. After capture toggles, Tab and Enter still activate game buttons.
+- **Limits:** JSON authoring only in this increment, no editor widget controls, gamepad work, native Windows evidence, or full GUI-01/02 acceptance.
+
+### GUI-01: Named authored lists and bounded label wrapping
+
+- **Claimed:** Dec 19, 2026 IST, Nish. Own authored UI renderer/type declaration, the UI guide, shared preview and static export smoke, and scene serialization regression. Build on version 1 progress/capture without changing shared input or Triton editing.
+- Add a named, static text list, including empty lists, shared by preview and runtime. Check whether unbroken labels can overflow their authored bounds and correct the renderer if reproduced.
+- Verify save/serialize, narrow preview layout, and the standalone CLI export. No dynamic list API, list interaction, visual authoring controls, controller, or native Windows.
+
+### GUI-01 / GUI-02: Opt-in HUD width fitting and current capture state
+
+- **Claimed:** Dec 20, 2026 IST, Nish. Own the authored UI renderer/type declaration, the HTML UI guide, and authored UI and standalone export browser regressions. Keep version 1 and fixed-width behavior for older scenes. No editor state changes.
+- Allow a widget to opt into shrinking to available horizontal space without moving its anchor. Verify left, right and offset-center layout on resize and in actual export. Check and fix whether the public capture handle reports its current state after toggling.
+- **Focused evidence:** At 320 px, the previously clipped left-anchored list now fits in 308 px. Right and offset-center widgets keep their anchors; resizing restores the saved maximum, while legacy widths are untouched. The export Play path preserves the authored width and flag on serialization. Capture reports the current setting after changes rather than the initial value.
+- **Limits:** JSON authoring and horizontal size only. No editor widget controls, responsive height, controller, native Windows or independent creator acceptance.
+
+### EDIT-01: Undo and redo attaching a saved tilemap layer
+
+- **Status:** Claimed December 21, 2026 IST by Nish. Requires the existing map-attachment and scene edit-history contracts; no serialized schema change.
+- **Ownership:** `triton/src/context/GameContext.tsx`, `triton/src/lib/editorGameRunner.ts`, `triton/src/components/panels/TilemapPanel.tsx`, `triton/tests/inspector-browser-smoke.test.js`, and this claim.
+- **Checklist:** Attach one saved map through shared scene history, undo only the new layer, redo with its original identity, and prevent attachment during Play. Verify via normal editor controls and save/reopen with browser native-command stubs. External map bytes and map paint history stay separate.
+- **Evidence:** Unchanged Chromium editor attached the map without enabling Undo and separately exposed attachment during Play. The updated editor saved the layer, undid it after saving, redid and saved the same ID and source, then undid and saved without the layer. Attachment was disabled during Play and enabled after Stop. Browser file commands were stubbed; native Windows, map-paint history, and the independent creator gate remain open.
+
+### December 21 closure snapshot
+
+- **Claimed:** Nish, December 21, 2026 IST. Integrate the verified editor/export/runtime work with the published beginner tutorials and standalone Emberfall, without restarting the roadmap. Reuse both branches' test behavior; preserve versioned data and the existing public URLs.
+- **Closure-specific files:** `README.md`, this plan, `docs/tutorials/editor-api.md`, `static/tutorials/07-Beyond.md`, and `tests/emberfall-expedition-browser.test.js`.
+- **Gates:** Integrated suite, editor build and lint, generated docs contracts, and an ordinary-input ending and reload from the isolated deployment output. Keep current Windows packaging, measured performance, and independent second-village acceptance open.
